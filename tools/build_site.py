@@ -13,7 +13,7 @@ shutil.copytree(ROOT/'projects/iphone/dist',OUT/'iphone')
 loan_project = ROOT / 'projects/loan-calculator'
 loan_output = OUT / 'loan-calculator'
 loan_output.mkdir()
-for name in ['index.html', 'styles.css', 'app.js', 'loan.js', 'fixed-expenses.js', 'income-panel.js', 'income-tax.js']:
+for name in ['index.html', 'styles.css', 'app.js', 'loan.js', 'fixed-expenses.js', 'income-panel.js', 'income-tax.js', 'purchase-costs.js']:
     shutil.copyfile(loan_project / name, loan_output / name)
 nav='<nav aria-label="Projects" style="max-width:1650px;margin:auto;padding:18px 24px 0;font:14px system-ui"><a href="../" style="color:inherit">← Projects</a></nav>'
 for name in ['iphone','hk-bussar','loan-calculator']:

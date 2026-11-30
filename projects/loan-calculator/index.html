@@ -14,7 +14,7 @@
     <div class="header-inner">
       <h1>Household &amp; Mortgage Calculator</h1>
       <div class="header-controls">
-        <label class="field" for="currency">
+        <label class="field header-single-currency" for="currency">
           <span class="visually-hidden">Primary currency</span>
           <span class="select-wrap">
             <select id="currency" name="currency">
@@ -23,11 +23,23 @@
             </select>
           </span>
         </label>
-        <div class="header-file-actions" role="group" aria-label="Plan files">
-          <button id="load-plan" class="text-button" type="button">Load JSON</button>
-          <button id="save-plan" class="text-button" type="button">Save JSON</button>
-          <input id="plan-file" type="file" accept=".json,application/json" hidden>
+        <div class="header-currency-columns" role="group" aria-label="Visible currencies">
+          <label for="show-dkk"><input id="show-dkk" type="checkbox" value="DKK" checked><span>DKK</span></label>
+          <label for="show-eur"><input id="show-eur" type="checkbox" value="EUR" checked><span>EUR</span></label>
         </div>
+        <details id="file-menu" class="file-menu">
+          <summary class="text-button" aria-controls="file-actions">File</summary>
+          <div id="file-actions" class="file-actions" role="group" aria-label="Plan files">
+            <button id="load-plan" class="text-button" type="button">Load</button>
+            <button id="save-plan" class="text-button" type="button">Save</button>
+            <button id="reset-plan" class="text-button" type="button" title="Reset to the example and clear the saved plan">Reset</button>
+          </div>
+        </details>
+        <input id="plan-file" type="file" accept=".json,application/json" hidden>
+        <button id="toggle-theme" class="text-button theme-button" type="button" aria-label="Switch to dark mode" title="Switch to dark mode">
+          <span id="theme-toggle-sun" aria-hidden="true" hidden>☀︎</span>
+          <span id="theme-toggle-moon" aria-hidden="true">☾</span>
+        </button>
         <button id="open-settings" class="text-button settings-button" type="button" aria-label="Settings" aria-haspopup="dialog" aria-controls="calculator-settings" title="Settings">
           <span aria-hidden="true">&#x2699;&#xFE0E;</span>
         </button>
@@ -69,12 +81,11 @@
     <section id="plan-panel" class="planner" role="tabpanel" aria-labelledby="tab-plan" tabindex="0">
       <div class="planner-header">
         <h2>Your plan</h2>
-        <button id="reset-plan" class="text-button" type="button">Reset to example</button>
       </div>
       <p id="plan-notice" class="feedback" role="status"></p>
       <p id="errors" class="feedback feedback-error" role="alert"></p>
       <form id="plan" class="plan-sections">
-        <details class="plan-disclosure">
+        <details class="plan-disclosure" open>
           <summary>
             <span class="plan-disclosure-label">Home purchase</span>
             <span class="plan-disclosure-summary">
@@ -83,7 +94,7 @@
             </span>
           </summary>
           <div class="plan-disclosure-content">
-            <div class="input-grid">
+            <div class="input-grid mobile-inline-fields purchase-input-fields">
               <div class="field field-wide money-field">
                 <span id="purchasePrice-label">Purchase price</span>
                 <div class="money-inputs">
@@ -98,17 +109,19 @@
                   <output id="purchasePrice-converted" class="converted-amount" data-converted-for="purchasePrice" for="purchasePrice purchasePrice-eur exchangeRate" aria-live="off">—</output>
                 </div>
               </div>
-              <label class="field" for="annualRate">
-                <span>Annual interest</span>
-                <span class="input-with-unit">
-                  <input id="annualRate" name="annualRate" type="number" min="0" step="any" inputmode="decimal">
-                  <span class="input-unit">%</span>
-                </span>
-              </label>
-              <label class="field" for="startMonth">
-                <span>First payment month</span>
-                <input id="startMonth" name="startMonth" type="month">
-              </label>
+              <div class="field field-wide purchase-terms">
+                <label for="annualRate">Annual interest</label>
+                <div class="purchase-term-controls">
+                  <div class="purchase-rate-controls">
+                    <span class="input-with-unit">
+                      <input id="annualRate" name="annualRate" type="number" min="0" step="any" inputmode="decimal">
+                      <span class="input-unit">%</span>
+                    </span>
+                    <label for="startMonth">First payment month</label>
+                  </div>
+                  <input id="startMonth" name="startMonth" type="month">
+                </div>
+              </div>
               <div class="field field-wide money-field">
                 <span id="monthlyPayment-label">Monthly mortgage payment</span>
                 <div class="money-inputs">
@@ -132,61 +145,29 @@
                 </summary>
                 <div class="plan-disclosure-content">
                   <p id="contribution-help" class="field-hint">Each slider uses a share of that person's existing savings.</p>
-                  <div class="input-grid contribution-grid">
-                    <div class="contribution">
-                      <div class="field money-field">
-                        <span id="savingsOne-label">Savings contribution 1</span>
-                        <div class="money-inputs">
-                          <label class="input-with-unit" for="savingsOne" data-currency-input="DKK">
-                            <input id="savingsOne" name="savingsOne" type="number" min="0" step="any" inputmode="decimal" aria-labelledby="savingsOne-label savingsOne-dkk-unit" data-money aria-describedby="savingsOne-converted">
-                            <span id="savingsOne-dkk-unit" class="input-unit">DKK</span>
-                          </label>
-                          <label class="input-with-unit" for="savingsOne-eur" data-currency-input="EUR" hidden>
-                            <input id="savingsOne-eur" name="savingsOne-eur" type="number" min="0" step="any" inputmode="decimal" aria-labelledby="savingsOne-label savingsOne-eur-unit" aria-describedby="savingsOne-converted">
-                            <span id="savingsOne-eur-unit" class="input-unit">EUR</span>
-                          </label>
-                          <output id="savingsOne-converted" class="converted-amount" data-converted-for="savingsOne" for="savingsOne savingsOne-eur exchangeRate" aria-live="off">—</output>
-                        </div>
-                      </div>
-                      <div class="contribution-slider">
-                        <div class="contribution-slider-label">
-                          <label for="savingsOne-share">Share of savings 1</label>
-                          <output id="savingsOne-percent" for="savingsOne-share" aria-live="off">0%</output>
-                        </div>
-                        <input type="range" id="savingsOne-share" name="savingsOne-share" min="0" max="100" step=".1" value="0" aria-describedby="contribution-help">
-                      </div>
-                    </div>
-                    <div class="contribution">
-                      <div class="field money-field">
-                        <span id="savingsTwo-label">Savings contribution 2</span>
-                        <div class="money-inputs">
-                          <label class="input-with-unit" for="savingsTwo" data-currency-input="DKK">
-                            <input id="savingsTwo" name="savingsTwo" type="number" min="0" step="any" inputmode="decimal" aria-labelledby="savingsTwo-label savingsTwo-dkk-unit" data-money aria-describedby="savingsTwo-converted">
-                            <span id="savingsTwo-dkk-unit" class="input-unit">DKK</span>
-                          </label>
-                          <label class="input-with-unit" for="savingsTwo-eur" data-currency-input="EUR" hidden>
-                            <input id="savingsTwo-eur" name="savingsTwo-eur" type="number" min="0" step="any" inputmode="decimal" aria-labelledby="savingsTwo-label savingsTwo-eur-unit" aria-describedby="savingsTwo-converted">
-                            <span id="savingsTwo-eur-unit" class="input-unit">EUR</span>
-                          </label>
-                          <output id="savingsTwo-converted" class="converted-amount" data-converted-for="savingsTwo" for="savingsTwo savingsTwo-eur exchangeRate" aria-live="off">—</output>
-                        </div>
-                      </div>
-                      <div class="contribution-slider">
-                        <div class="contribution-slider-label">
-                          <label for="savingsTwo-share">Share of savings 2</label>
-                          <output id="savingsTwo-percent" for="savingsTwo-share" aria-live="off">0%</output>
-                        </div>
-                        <input type="range" id="savingsTwo-share" name="savingsTwo-share" min="0" max="100" step=".1" value="0" aria-describedby="contribution-help">
-                      </div>
-                    </div>
-                    <div class="input-total field-wide">
-                      <label for="down-payment-total">Initial down payment</label>
-                      <output id="down-payment-total" for="savingsOne savingsTwo">—</output>
-                    </div>
+                  <div id="savings-contribution-rows" class="input-grid contribution-grid"></div>
+                  <div class="input-total field-wide">
+                    <label for="down-payment-total">Initial down payment</label>
+                    <output id="down-payment-total" for="savingsOne savingsTwo">—</output>
                   </div>
                 </div>
               </details>
             </div>
+            <details id="purchase-costs-section" class="plan-disclosure plan-disclosure-nested">
+              <summary>
+                <span class="plan-disclosure-label">Extra purchase costs</span>
+                <span id="purchase-costs-total" class="plan-disclosure-summary">—</span>
+              </summary>
+              <div class="plan-disclosure-content">
+                <p class="field-hint">One-off costs are deducted from the cash left after your down payment.</p>
+                <div id="purchase-costs-list" class="purchase-costs-list"></div>
+                <button id="add-purchase-cost" class="text-button" type="button">Add cost</button>
+                <div class="input-total">
+                  <label for="purchase-cash-after-costs">Starting cash after costs</label>
+                  <output id="purchase-cash-after-costs">—</output>
+                </div>
+              </div>
+            </details>
           </div>
         </details>
 
@@ -199,44 +180,16 @@
             </span>
           </summary>
           <div class="plan-disclosure-content">
-            <div class="input-grid">
-              <div class="field money-field">
-                <span id="existingSavingsOne-label">Existing savings 1</span>
-                <div class="money-inputs">
-                  <label class="input-with-unit" for="existingSavingsOne" data-currency-input="DKK">
-                    <input id="existingSavingsOne" name="existingSavingsOne" type="number" min="0" step="any" inputmode="decimal" aria-labelledby="existingSavingsOne-label existingSavingsOne-dkk-unit" data-money aria-describedby="existingSavingsOne-converted">
-                    <span id="existingSavingsOne-dkk-unit" class="input-unit">DKK</span>
-                  </label>
-                  <label class="input-with-unit" for="existingSavingsOne-eur" data-currency-input="EUR" hidden>
-                    <input id="existingSavingsOne-eur" name="existingSavingsOne-eur" type="number" min="0" step="any" inputmode="decimal" aria-labelledby="existingSavingsOne-label existingSavingsOne-eur-unit" aria-describedby="existingSavingsOne-converted">
-                    <span id="existingSavingsOne-eur-unit" class="input-unit">EUR</span>
-                  </label>
-                  <output id="existingSavingsOne-converted" class="converted-amount" data-converted-for="existingSavingsOne" for="existingSavingsOne existingSavingsOne-eur exchangeRate" aria-live="off">—</output>
-                </div>
-              </div>
-              <div class="field money-field">
-                <span id="existingSavingsTwo-label">Existing savings 2</span>
-                <div class="money-inputs">
-                  <label class="input-with-unit" for="existingSavingsTwo" data-currency-input="DKK">
-                    <input id="existingSavingsTwo" name="existingSavingsTwo" type="number" min="0" step="any" inputmode="decimal" aria-labelledby="existingSavingsTwo-label existingSavingsTwo-dkk-unit" data-money aria-describedby="existingSavingsTwo-converted">
-                    <span id="existingSavingsTwo-dkk-unit" class="input-unit">DKK</span>
-                  </label>
-                  <label class="input-with-unit" for="existingSavingsTwo-eur" data-currency-input="EUR" hidden>
-                    <input id="existingSavingsTwo-eur" name="existingSavingsTwo-eur" type="number" min="0" step="any" inputmode="decimal" aria-labelledby="existingSavingsTwo-label existingSavingsTwo-eur-unit" aria-describedby="existingSavingsTwo-converted">
-                    <span id="existingSavingsTwo-eur-unit" class="input-unit">EUR</span>
-                  </label>
-                  <output id="existingSavingsTwo-converted" class="converted-amount" data-converted-for="existingSavingsTwo" for="existingSavingsTwo existingSavingsTwo-eur exchangeRate" aria-live="off">—</output>
-                </div>
-              </div>
-              <div class="input-total field-wide">
-                <label for="initial-savings-total">Existing savings retained</label>
-                <output id="initial-savings-total" for="existingSavingsOne existingSavingsTwo savingsOne savingsTwo">—</output>
-              </div>
+            <div id="existing-savings-rows" class="existing-savings-rows"></div>
+            <button id="add-savings" class="text-button" type="button">Add savings</button>
+            <div class="input-total field-wide">
+              <label for="initial-savings-total">Existing savings retained</label>
+              <output id="initial-savings-total" for="existingSavingsOne existingSavingsTwo savingsOne savingsTwo">—</output>
             </div>
           </div>
         </details>
 
-        <details class="plan-disclosure">
+        <details class="plan-disclosure" open>
           <summary>
             <span class="plan-disclosure-label">Household income</span>
             <span class="plan-disclosure-summary">
@@ -245,69 +198,25 @@
             </span>
           </summary>
           <div class="plan-disclosure-content">
-            <div class="input-grid income-fields">
-              <div class="field money-field">
-                <span id="incomeOne-label">Income 1 after tax</span>
-                <div class="money-inputs">
-                  <label class="input-with-unit" for="incomeOne" data-currency-input="DKK">
-                    <input id="incomeOne" name="incomeOne" type="number" min="0" step="any" inputmode="decimal" aria-labelledby="incomeOne-label incomeOne-dkk-unit" data-money aria-describedby="incomeOne-converted">
-                    <span id="incomeOne-dkk-unit" class="input-unit">DKK</span>
-                  </label>
-                  <label class="input-with-unit" for="incomeOne-eur" data-currency-input="EUR" hidden>
-                    <input id="incomeOne-eur" name="incomeOne-eur" type="number" min="0" step="any" inputmode="decimal" aria-labelledby="incomeOne-label incomeOne-eur-unit" aria-describedby="incomeOne-converted">
-                    <span id="incomeOne-eur-unit" class="input-unit">EUR</span>
-                  </label>
-                  <output id="incomeOne-converted" class="converted-amount" data-converted-for="incomeOne" for="incomeOne incomeOne-eur exchangeRate" aria-live="off">—</output>
-                </div>
-              </div>
-              <label class="field" for="incomeOnePeriod">
-                <span>Income 1 frequency</span>
-                <span class="select-wrap">
-                  <select id="incomeOnePeriod" name="incomeOnePeriod">
-                    <option value="monthly">Monthly</option>
-                    <option value="yearly">Yearly</option>
-                  </select>
-                </span>
-              </label>
-              <div class="field money-field">
-                <span id="incomeTwo-label">Income 2 after tax</span>
-                <div class="money-inputs">
-                  <label class="input-with-unit" for="incomeTwo" data-currency-input="DKK">
-                    <input id="incomeTwo" name="incomeTwo" type="number" min="0" step="any" inputmode="decimal" aria-labelledby="incomeTwo-label incomeTwo-dkk-unit" data-money aria-describedby="incomeTwo-converted">
-                    <span id="incomeTwo-dkk-unit" class="input-unit">DKK</span>
-                  </label>
-                  <label class="input-with-unit" for="incomeTwo-eur" data-currency-input="EUR" hidden>
-                    <input id="incomeTwo-eur" name="incomeTwo-eur" type="number" min="0" step="any" inputmode="decimal" aria-labelledby="incomeTwo-label incomeTwo-eur-unit" aria-describedby="incomeTwo-converted">
-                    <span id="incomeTwo-eur-unit" class="input-unit">EUR</span>
-                  </label>
-                  <output id="incomeTwo-converted" class="converted-amount" data-converted-for="incomeTwo" for="incomeTwo incomeTwo-eur exchangeRate" aria-live="off">—</output>
-                </div>
-              </div>
-              <label class="field" for="incomeTwoPeriod">
-                <span>Income 2 frequency</span>
-                <span class="select-wrap">
-                  <select id="incomeTwoPeriod" name="incomeTwoPeriod">
-                    <option value="monthly">Monthly</option>
-                    <option value="yearly">Yearly</option>
-                  </select>
-                </span>
-              </label>
+            <div class="income-fields">
+              <div id="plan-income-rows"></div>
+              <button id="add-plan-income" class="text-button" type="button">Add Income</button>
               <div class="input-total field-wide">
                 <label for="income-total">Combined monthly income after tax</label>
-                <output id="income-total" for="incomeOne incomeOnePeriod incomeTwo incomeTwoPeriod">—</output>
+                <output id="income-total">—</output>
               </div>
               <details class="plan-disclosure plan-disclosure-nested field-wide">
                 <summary>
-                  <span class="plan-disclosure-label">May cash flow</span>
+                  <span class="plan-disclosure-label">Holiday Pay</span>
                   <span class="plan-disclosure-summary">
                     <span id="plan-may-summary">—</span>
-                    <small>Bonus</small>
+                    <small>In May</small>
                   </span>
                 </summary>
                 <div class="plan-disclosure-content">
-                  <div class="input-grid may-payment-fields">
+                  <div class="input-grid may-payment-fields mobile-inline-fields">
                     <div class="field money-field">
-                      <span id="annualBonus-label">Annual bonus in May</span>
+                      <span id="annualBonus-label">Holiday pay in May</span>
                       <div class="money-inputs">
                         <label class="input-with-unit" for="annualBonus" data-currency-input="DKK">
                           <input id="annualBonus" name="annualBonus" type="number" min="0" step="any" inputmode="decimal" aria-labelledby="annualBonus-label annualBonus-dkk-unit" data-money aria-describedby="annualBonus-converted">
@@ -336,7 +245,7 @@
                     </div>
                   </div>
                   <div class="may-payment-actions">
-                    <button id="use-may-bonus" class="text-button" type="button" aria-controls="annualExtra annualExtra-eur">Use May bonus</button>
+                    <button id="use-may-bonus" class="text-button" type="button" aria-controls="annualExtra annualExtra-eur">Use holiday pay</button>
                     <span class="field-hint" id="extra-timing">Paid each 1 May from the second calendar year.</span>
                   </div>
                   <span id="may-payment-status" class="visually-hidden" role="status"></span>
@@ -364,9 +273,20 @@
                 <fieldset>
                   <legend>Home &amp; utilities</legend>
                   <div class="fixed-bill-list">
+                    <div class="fixed-bill-column-headings" aria-hidden="true">
+                      <span>Bill name</span>
+                      <span>Amount</span>
+                      <span>Frequency</span>
+                      <span>Currency</span>
+                      <span>Per month</span>
+                    </div>
                     <div id="fixed-home-bills" class="fixed-bill-list"></div>
                     <div class="fixed-expense-actions">
                       <button id="add-home-bill" class="text-button" type="button">Add bill</button>
+                      <div class="input-total fixed-expense-subtotal">
+                        <label for="home-utilities-monthly-total">Monthly total</label>
+                        <output id="home-utilities-monthly-total">—</output>
+                      </div>
                     </div>
                   </div>
                 </fieldset>
@@ -374,11 +294,18 @@
                   <legend>Insurance</legend>
                   <div class="fixed-bill-list">
                     <p class="field-hint fixed-expense-hint">Enter each premium after any discounts.</p>
+                    <div class="fixed-bill-column-headings" aria-hidden="true">
+                      <span>Policy name</span>
+                      <span>Amount</span>
+                      <span>Frequency</span>
+                      <span>Currency</span>
+                      <span>Per month</span>
+                    </div>
                     <div id="fixed-insurance-policies" class="fixed-bill-list"></div>
                     <div class="fixed-expense-actions">
                       <button id="add-insurance-policy" class="text-button" type="button">Add policy</button>
-                      <div class="input-total">
-                        <label for="insurance-monthly-total">Insurance per month</label>
+                      <div class="input-total fixed-expense-subtotal">
+                        <label for="insurance-monthly-total">Monthly total</label>
                         <output id="insurance-monthly-total">—</output>
                       </div>
                     </div>
@@ -387,17 +314,41 @@
                 <fieldset>
                   <legend>Fixed transport</legend>
                   <div class="fixed-bill-list">
+                    <div class="fixed-bill-column-headings" aria-hidden="true">
+                      <span>Item</span>
+                      <span>Amount</span>
+                      <span>Frequency</span>
+                      <span>Currency</span>
+                      <span>Per month</span>
+                    </div>
                     <div id="fixed-vehicles" class="fixed-bill-list"></div>
                     <div class="fixed-expense-actions">
                       <button id="add-fixed-vehicle" class="text-button" type="button">Add vehicle</button>
+                      <div class="input-total fixed-expense-subtotal">
+                        <label for="transport-monthly-total">Monthly total</label>
+                        <output id="transport-monthly-total">—</output>
+                      </div>
                     </div>
                   </div>
                 </fieldset>
                 <fieldset>
-                  <legend>Subscriptions &amp; other bills</legend>
+                  <legend>Subscriptions</legend>
                   <div class="fixed-bill-list">
-                    <div data-fixed-bill-slot="fixedServices"></div>
-                    <div data-fixed-bill-slot="fixedOther"></div>
+                    <div class="fixed-bill-column-headings" aria-hidden="true">
+                      <span>Subscription name</span>
+                      <span>Amount</span>
+                      <span>Frequency</span>
+                      <span>Currency</span>
+                      <span>Per month</span>
+                    </div>
+                    <div id="fixed-subscriptions" class="fixed-bill-list"></div>
+                    <div class="fixed-expense-actions">
+                      <button id="add-subscription" class="text-button" type="button">Add subscription</button>
+                      <div class="input-total fixed-expense-subtotal">
+                        <label for="subscriptions-monthly-total">Monthly total</label>
+                        <output id="subscriptions-monthly-total">—</output>
+                      </div>
+                    </div>
                   </div>
                 </fieldset>
               </div>
@@ -407,7 +358,7 @@
                 <span>Monthly expenses</span>
                 <output id="variable-total" for="groceries transport clothing entertainment teenager">—</output>
               </summary>
-              <div class="input-grid expense-fields">
+              <div class="input-grid expense-fields expense-inline-fields">
                 <div class="field money-field">
                   <span id="groceries-label">Groceries</span>
                   <div class="money-inputs">
@@ -488,7 +439,7 @@
                 </span>
               </summary>
               <div class="plan-disclosure-content">
-                <div class="input-grid">
+                <div class="input-grid expense-inline-fields">
                   <div class="field money-field">
                     <span id="holidaySavings-label">Holiday savings</span>
                     <div class="money-inputs">
@@ -540,15 +491,6 @@
     </section>
 
     <section id="results-panel" class="dashboard" role="tabpanel" aria-labelledby="tab-results" tabindex="0" hidden>
-      <div class="panel results-header">
-        <h2>Results</h2>
-        <nav class="section-links" aria-label="Analysis sections">
-          <a href="#budget">Monthly budget</a>
-          <a href="#annual">Annual overview</a>
-          <a href="#mortgage">Mortgage</a>
-          <a href="#projection">Year by year</a>
-        </nav>
-      </div>
       <p id="results-error" class="feedback feedback-error" role="alert"></p>
       <section id="summary-stats" class="summary-stats" aria-label="Plan summary"></section>
 
@@ -631,229 +573,329 @@
       <div class="planner-header">
         <h2>Income Tax</h2>
       </div>
-      <p class="field-hint income-context"><strong>Take-home estimate</strong> using 2026 TAKS tax and payroll rates and an adjustable holiday-pay rate.</p>
-      <p id="tax-errors" class="feedback feedback-error" role="alert"></p>
-      <div class="income-calculator-layout">
-        <form id="income-calculator-form" class="income-calculator-form">
-          <div class="input-grid">
-            <label class="field" for="tax-person">
-              <span>Calculate for</span>
-              <span class="select-wrap">
-                <select id="tax-person" name="tax-person">
-                  <option value="incomeOne">Income 1</option>
-                  <option value="incomeTwo">Income 2</option>
-                </select>
-              </span>
-            </label>
-          </div>
-          <details id="tax-gross-section" class="plan-disclosure" aria-describedby="tax-gross-help">
-            <summary>
-              <span class="plan-disclosure-label">Gross income</span>
-              <span class="plan-disclosure-summary">
-                <span id="tax-gross-summary">—</span>
-                <small id="tax-gross-period-summary">Per year</small>
-              </span>
-            </summary>
-            <div class="plan-disclosure-content">
-              <label class="field" for="tax-period">
-                <span>Gross income frequency</span>
-                <span class="select-wrap">
-                  <select id="tax-period" name="tax-period">
-                    <option value="monthly">Monthly</option>
-                    <option value="yearly" selected>Yearly</option>
-                  </select>
+      <p class="field-hint income-context"><strong>Take-home estimate</strong> using 2026 TAKS taxes and payroll rates, plus the workbook’s holiday-pay adjustment.</p>
+      <div class="tax-income-navigation">
+        <div id="tax-income-tabs" class="tax-income-tabs" role="tablist" aria-label="Income profiles"></div>
+        <button id="tax-add-income" class="text-button" type="button" aria-label="Add Income" title="Add Income">+</button>
+      </div>
+      <div id="tax-income-person-panel" role="tabpanel" tabindex="0">
+        <p id="tax-errors" class="feedback feedback-error" role="alert"></p>
+        <div class="income-calculator-layout">
+          <form id="income-calculator-form" class="income-calculator-form">
+            <details id="tax-gross-section" class="plan-disclosure" aria-describedby="tax-gross-help">
+              <summary>
+                <span class="plan-disclosure-label">Gross income</span>
+                <span class="plan-disclosure-summary">
+                  <span id="tax-gross-summary">—</span>
+                  <small id="tax-gross-period-summary">Per year</small>
                 </span>
-              </label>
-              <p id="tax-gross-help" class="field-hint">Enter the two gross components separately. Both count toward gross income.</p>
-              <div class="input-grid">
-                <label class="field" for="tax-income-without">
-                  <span>A-income without holiday pay</span>
-                  <span class="input-with-unit">
-                    <input id="tax-income-without" name="tax-income-without" type="number" min="0" step="any" inputmode="decimal">
-                    <span class="input-unit">DKK</span>
-                  </span>
-                </label>
-                <label class="field" for="tax-income-with">
-                  <span>A-income with holiday pay</span>
-                  <span class="input-with-unit">
-                    <input id="tax-income-with" name="tax-income-with" type="number" min="0" step="any" inputmode="decimal">
-                    <span class="input-unit">DKK</span>
-                  </span>
-                </label>
-              </div>
-            </div>
-          </details>
-          <details id="tax-local-section" class="plan-disclosure">
-            <summary>
-              <span class="plan-disclosure-label">Municipality and church</span>
-              <span class="plan-disclosure-summary">
-                <span id="tax-local-summary">—</span>
-              </span>
-            </summary>
-            <div class="plan-disclosure-content">
-              <div class="input-grid">
-                <div class="field field-wide">
-                  <label for="tax-municipality">Resident municipality</label>
+              </summary>
+              <div class="plan-disclosure-content">
+                <label class="field mobile-inline-field" for="tax-period">
+                  <span>Gross income frequency</span>
                   <span class="select-wrap">
-                    <select id="tax-municipality" name="tax-municipality" aria-describedby="tax-municipality-help">
-                      <option value="">Choose municipality</option>
+                    <select id="tax-period" name="tax-period">
+                      <option value="monthly">Monthly</option>
+                      <option value="yearly" selected>Yearly</option>
                     </select>
                   </span>
-                  <span id="tax-municipality-help" class="field-hint">Use your registered municipality on 1 December 2025.</span>
+                </label>
+                <p id="tax-gross-help" class="field-hint">Enter the two gross components separately. The workbook adds them together.</p>
+                <div class="input-grid mobile-inline-fields">
+                  <label class="field" for="tax-income-without">
+                    <span>A-income without holiday pay</span>
+                    <span class="input-with-unit">
+                      <input id="tax-income-without" name="tax-income-without" type="number" min="0" step="any" inputmode="decimal">
+                      <span class="input-unit">DKK</span>
+                    </span>
+                  </label>
+                  <label class="field" for="tax-income-with">
+                    <span>A-income with holiday pay</span>
+                    <span class="input-with-unit">
+                      <input id="tax-income-with" name="tax-income-with" type="number" min="0" step="any" inputmode="decimal">
+                      <span class="input-unit">DKK</span>
+                    </span>
+                  </label>
                 </div>
-                <label class="tax-church-option field-wide" for="tax-church-member">
-                  <input id="tax-church-member" name="tax-church-member" type="checkbox">
-                  <span>Member of the national church</span>
-                </label>
-                <label id="tax-parish-field" class="field field-wide" for="tax-church-parish" hidden>
-                  <span>Church parish</span>
-                  <span class="select-wrap">
-                    <select id="tax-church-parish" name="tax-church-parish">
-                      <option value="">Choose parish</option>
-                    </select>
-                  </span>
-                </label>
-                <output id="tax-local-rates" class="field-hint field-wide" for="tax-municipality tax-church-member tax-church-parish"></output>
               </div>
-            </div>
-          </details>
-          <details id="tax-children-section" class="plan-disclosure" aria-describedby="tax-child-help">
-            <summary>
-              <span class="plan-disclosure-label">Child tax credits</span>
-              <span class="plan-disclosure-summary">
-                <span id="tax-children-summary">—</span>
-              </span>
-            </summary>
-            <div class="plan-disclosure-content">
-              <p id="tax-child-help" class="field-hint">Assign each eligible child’s credit once. Use ages on 1 January 2026, including 2026 newborns in under 7. Enter 0.5 for a half share.</p>
-              <div class="input-grid">
-                <label class="field" for="tax-children-under-7">
-                  <span>Children under 7</span>
-                  <input id="tax-children-under-7" name="tax-children-under-7" type="number" min="0" step="any" inputmode="decimal">
-                </label>
-                <label class="field" for="tax-children-7-to-17">
-                  <span>Children aged 7 to 17</span>
-                  <input id="tax-children-7-to-17" name="tax-children-7-to-17" type="number" min="0" step="any" inputmode="decimal">
-                </label>
-              </div>
-            </div>
-          </details>
-          <details id="tax-payroll-section" class="plan-disclosure">
-            <summary>
-              <span class="plan-disclosure-label">Payroll deductions</span>
-              <span class="plan-disclosure-summary">
-                <span id="tax-payroll-summary">—</span>
-              </span>
-            </summary>
-            <div class="plan-disclosure-content">
-              <div class="input-grid tax-payroll-fields">
-                <div class="field">
-                  <label for="tax-payroll-age">Payroll age band</label>
-                  <span class="select-wrap">
-                    <select id="tax-payroll-age" name="tax-payroll-age" aria-describedby="tax-payroll-age-help">
-                      <option value="">Choose age band</option>
-                    </select>
-                  </span>
-                  <span id="tax-payroll-age-help" class="field-hint">The estimate applies this age band for the full year.</span>
+            </details>
+            <details id="tax-local-section" class="plan-disclosure">
+              <summary>
+                <span class="plan-disclosure-label">Municipality and church</span>
+                <span class="plan-disclosure-summary">
+                  <span id="tax-local-summary">—</span>
+                </span>
+              </summary>
+              <div class="plan-disclosure-content">
+                <div class="input-grid">
+                  <div class="field field-wide">
+                    <label for="tax-municipality">Resident municipality</label>
+                    <span class="select-wrap">
+                      <select id="tax-municipality" name="tax-municipality" aria-describedby="tax-municipality-help">
+                        <option value="">Choose municipality</option>
+                      </select>
+                    </span>
+                    <span id="tax-municipality-help" class="field-hint">Use your registered municipality on 1 December 2025.</span>
+                  </div>
+                  <label class="tax-church-option field-wide" for="tax-church-member">
+                    <input id="tax-church-member" name="tax-church-member" type="checkbox">
+                    <span>Member of the national church</span>
+                  </label>
+                  <label id="tax-parish-field" class="field field-wide" for="tax-church-parish" hidden>
+                    <span>Church parish</span>
+                    <span class="select-wrap">
+                      <select id="tax-church-parish" name="tax-church-parish">
+                        <option value="">Choose parish</option>
+                      </select>
+                    </span>
+                  </label>
+                  <output id="tax-local-rates" class="field-hint field-wide" for="tax-municipality tax-church-member tax-church-parish"></output>
                 </div>
-                <div class="field">
-                  <label for="tax-employee-pension-rate">Employee pension rate</label>
+              </div>
+            </details>
+            <details id="tax-children-section" class="plan-disclosure" aria-describedby="tax-child-help">
+              <summary>
+                <span class="plan-disclosure-label">Child tax credits</span>
+                <span class="plan-disclosure-summary">
+                  <span id="tax-children-summary">—</span>
+                </span>
+              </summary>
+              <div class="plan-disclosure-content">
+                <p id="tax-child-help" class="field-hint">Assign each eligible child’s credit once. Use ages on 1 January 2026, including 2026 newborns in under 7. Enter 0.5 for a half share.</p>
+                <div class="input-grid">
+                  <label class="field" for="tax-children-under-7">
+                    <span>Children under 7</span>
+                    <input id="tax-children-under-7" name="tax-children-under-7" type="number" min="0" step="any" inputmode="decimal">
+                  </label>
+                  <label class="field" for="tax-children-7-to-17">
+                    <span>Children aged 7 to 17</span>
+                    <input id="tax-children-7-to-17" name="tax-children-7-to-17" type="number" min="0" step="any" inputmode="decimal">
+                  </label>
+                </div>
+              </div>
+            </details>
+            <details id="tax-payroll-section" class="plan-disclosure">
+              <summary>
+                <span class="plan-disclosure-label">Payroll deductions</span>
+                <span class="plan-disclosure-summary">
+                  <span id="tax-payroll-summary">—</span>
+                </span>
+              </summary>
+              <div class="plan-disclosure-content">
+                <div class="input-grid tax-payroll-fields">
+                  <div class="field">
+                    <label for="tax-payroll-age">Payroll age band</label>
+                    <span class="select-wrap">
+                      <select id="tax-payroll-age" name="tax-payroll-age" aria-describedby="tax-payroll-age-help">
+                        <option value="">Choose age band</option>
+                      </select>
+                    </span>
+                    <span id="tax-payroll-age-help" class="field-hint">The estimate applies this age band for the full year.</span>
+                  </div>
+                  <div class="field">
+                    <label for="tax-employee-pension-rate">Employee pension rate</label>
+                    <span class="input-with-unit">
+                      <input id="tax-employee-pension-rate" name="tax-employee-pension-rate" type="number" min="0" max="100" step="any" inputmode="decimal" aria-describedby="tax-employee-pension-help">
+                      <span class="input-unit">%</span>
+                    </span>
+                    <span id="tax-employee-pension-help" class="field-hint">Use the employee rate on your payslip. Enter 0% if your employer pays it separately or your entered pay already excludes the contribution.</span>
+                  </div>
+                </div>
+              </div>
+            </details>
+            <details id="tax-holiday-section" class="plan-disclosure">
+              <summary>
+                <span class="plan-disclosure-label">Holiday pay</span>
+                <span class="plan-disclosure-summary">
+                  <span id="tax-holiday-summary">—</span>
+                </span>
+              </summary>
+              <div class="plan-disclosure-content">
+                <label class="field mobile-inline-field" for="tax-adjustment-rate">
+                  <span>Holiday-pay adjustment rate</span>
                   <span class="input-with-unit">
-                    <input id="tax-employee-pension-rate" name="tax-employee-pension-rate" type="number" min="0" max="100" step="any" inputmode="decimal" aria-describedby="tax-employee-pension-help">
+                    <input id="tax-adjustment-rate" name="tax-adjustment-rate" type="number" min="0" max="100" step="any" inputmode="decimal">
                     <span class="input-unit">%</span>
                   </span>
-                  <span id="tax-employee-pension-help" class="field-hint">Use the employee rate on your payslip. Enter 0% if your employer pays it separately or your entered pay already excludes the contribution.</span>
-                </div>
+                </label>
+              </div>
+            </details>
+          </form>
+          <section class="income-calculator-results" aria-labelledby="tax-net-title">
+            <h3 id="tax-net-title">Estimated net income</h3>
+            <div class="income-net-amounts">
+              <div class="metric">
+                <label for="tax-monthly-net" class="metric-label">Monthly net</label>
+                <output id="tax-monthly-net" class="metric-value">—</output>
+              </div>
+              <div class="metric">
+                <label for="tax-annual-net" class="metric-label">Annual net</label>
+                <output id="tax-annual-net" class="metric-value">—</output>
               </div>
             </div>
-          </details>
-          <details id="tax-holiday-section" class="plan-disclosure">
-            <summary>
-              <span class="plan-disclosure-label">Holiday pay</span>
-              <span class="plan-disclosure-summary">
-                <span id="tax-holiday-summary">—</span>
-              </span>
-            </summary>
-            <div class="plan-disclosure-content">
-              <label class="field" for="tax-adjustment-rate">
-                <span>Holiday-pay adjustment rate</span>
-                <span class="input-with-unit">
-                  <input id="tax-adjustment-rate" name="tax-adjustment-rate" type="number" min="0" max="100" step="any" inputmode="decimal">
-                  <span class="input-unit">%</span>
+            <div class="income-calculator-actions">
+              <button id="apply-tax-income" class="text-button" type="button">Use for Income 1</button>
+            </div>
+            <p id="tax-status" class="feedback" role="status"></p>
+            <details id="tax-breakdown-section" class="plan-disclosure" hidden>
+              <summary>
+                <span class="plan-disclosure-label">Tax and payroll breakdown</span>
+                <span class="plan-disclosure-summary">
+                  <output id="tax-effective-rate">—</output>
+                  <small>Share of gross pay</small>
                 </span>
-              </label>
-            </div>
-          </details>
-        </form>
-        <section class="income-calculator-results" aria-labelledby="tax-net-title">
-          <h3 id="tax-net-title">Estimated net income</h3>
-          <div class="income-net-amounts">
-            <div class="metric">
-              <label for="tax-monthly-net" class="metric-label">Monthly net</label>
-              <output id="tax-monthly-net" class="metric-value">—</output>
-            </div>
-            <div class="metric">
-              <label for="tax-annual-net" class="metric-label">Annual net</label>
-              <output id="tax-annual-net" class="metric-value">—</output>
-            </div>
-          </div>
-          <div class="income-calculator-actions">
-            <button id="apply-tax-income" class="text-button" type="button">Use for Income 1</button>
-          </div>
-          <p id="tax-status" class="feedback" role="status"></p>
-          <details id="tax-breakdown-section" class="plan-disclosure" hidden>
-            <summary>
-              <span class="plan-disclosure-label">Tax and payroll breakdown</span>
-              <span class="plan-disclosure-summary">
-                <output id="tax-effective-rate">—</output>
-                <small>Share of gross pay</small>
-              </span>
-            </summary>
-            <div class="plan-disclosure-content">
-              <section id="tax-breakdown" class="analysis" aria-label="Tax breakdown"></section>
-            </div>
-          </details>
-        </section>
-      </div>
-      <details id="tax-assumptions" class="plan-disclosure">
-        <summary>
-          <span class="plan-disclosure-label">Rates and assumptions</span>
-        </summary>
-        <div class="plan-disclosure-content">
-          <p>This estimate covers a full tax year. National tax uses the 2026 TAKS bands, each with a fixed amount and a marginal rate on income above the band’s lower limit.</p>
-          <p>The estimate applies the same DKK 30,000 allowance to municipal and church tax. Church tax applies to national church members and uses the rate for the selected parish.</p>
-          <p>Any refundable child credit left after reducing tax is shown separately from regular take-home income and follows the next year’s tax assessment.</p>
-          <p>The selected payroll age band applies for the full year. ALS is capped at DKK 3,900 a year on up to DKK 650,000 of pay.</p>
-          <p>The 2026 compulsory pension minimum is 12% combined across employer and employee contributions, with an annual compulsory maximum of DKK 150,000. Pension tax is withheld within the contribution.</p>
-          <p>The holiday-pay adjustment applies to A-income with holiday pay.</p>
-          <ul>
-            <li><a href="https://www.taks.fo/fo/borgari/gjoeld-og-agodar/talva-yvir-landsskatt" target="_blank" rel="noopener">TAKS 2026 national tax table</a></li>
-            <li><a href="https://www.taks.fo/fo/borgari/gjoeld-og-agodar/talva-yvir-kommunuskatt-kirkjuskatt-og-barnafradratt" target="_blank" rel="noopener">TAKS 2026 municipal, church and child credit table</a></li>
-            <li><a href="https://www.taks.fo/fo/borgari/fradrattur/barnafradrattur" target="_blank" rel="noopener">TAKS child credit rules</a></li>
-            <li><a href="https://www.taks.fo/fo/borgari/gjoeld-og-agodar/almenn-gjoeld" target="_blank" rel="noopener">TAKS 2026 payroll deductions</a></li>
-            <li><a href="https://www.als.fo/fo/um-als/tidindi/als-gjaldid-laekkadi-1-januar-1" target="_blank" rel="noopener">ALS 2026 contribution cap</a></li>
-            <li><a href="https://logir.fo/Logtingslog/49-fra-14-05-2013-um-eftirlonarsamansparing-og-skatt-af-eftirlon-og-rentutryggingum" target="_blank" rel="noopener">Faroese pension law</a></li>
-          </ul>
+              </summary>
+              <div class="plan-disclosure-content">
+                <section id="tax-breakdown" class="analysis" aria-label="Tax breakdown"></section>
+              </div>
+            </details>
+          </section>
         </div>
-      </details>
+        <details id="tax-assumptions" class="plan-disclosure">
+          <summary>
+            <span class="plan-disclosure-label">Rates and assumptions</span>
+          </summary>
+          <div class="plan-disclosure-content">
+            <p>This estimate covers a full tax year. National tax uses the 2026 TAKS bands, each with a fixed amount and a marginal rate on income above the band’s lower limit.</p>
+            <p>The estimate applies the same DKK 30,000 allowance to municipal and church tax. Church tax applies to national church members and uses the rate for the selected parish.</p>
+            <p>Any refundable child credit left after reducing tax is shown separately from regular take-home income and follows the next year’s tax assessment.</p>
+            <p>The selected payroll age band applies for the full year. ALS is capped at DKK 3,900 a year on up to DKK 650,000 of pay.</p>
+            <p>The 2026 compulsory pension minimum is 12% combined across employer and employee contributions, with an annual compulsory maximum of DKK 150,000. Pension tax is withheld within the contribution.</p>
+            <p>The workbook’s holiday-pay adjustment applies to A-income with holiday pay.</p>
+            <ul>
+              <li><a href="https://www.taks.fo/fo/borgari/gjoeld-og-agodar/talva-yvir-landsskatt" target="_blank" rel="noopener">TAKS 2026 national tax table</a></li>
+              <li><a href="https://www.taks.fo/fo/borgari/gjoeld-og-agodar/talva-yvir-kommunuskatt-kirkjuskatt-og-barnafradratt" target="_blank" rel="noopener">TAKS 2026 municipal, church and child credit table</a></li>
+              <li><a href="https://www.taks.fo/fo/borgari/fradrattur/barnafradrattur" target="_blank" rel="noopener">TAKS child credit rules</a></li>
+              <li><a href="https://www.taks.fo/fo/borgari/gjoeld-og-agodar/almenn-gjoeld" target="_blank" rel="noopener">TAKS 2026 payroll deductions</a></li>
+              <li><a href="https://www.als.fo/fo/um-als/tidindi/als-gjaldid-laekkadi-1-januar-1" target="_blank" rel="noopener">ALS 2026 contribution cap</a></li>
+              <li><a href="https://logir.fo/Logtingslog/49-fra-14-05-2013-um-eftirlonarsamansparing-og-skatt-af-eftirlon-og-rentutryggingum" target="_blank" rel="noopener">Faroese pension law</a></li>
+            </ul>
+          </div>
+        </details>
+      </div>
     </section>
   </main>
+  <template id="existing-savings-template">
+    <div class="field money-field existing-savings-row">
+      <span id="existingSavingsOne-label">Existing savings 1</span>
+      <div class="money-inputs">
+        <label class="input-with-unit" for="existingSavingsOne" data-currency-input="DKK">
+          <input id="existingSavingsOne" name="existingSavingsOne" type="number" min="0" step="any" inputmode="decimal" aria-labelledby="existingSavingsOne-label existingSavingsOne-dkk-unit" data-money aria-describedby="existingSavingsOne-converted">
+          <span id="existingSavingsOne-dkk-unit" class="input-unit">DKK</span>
+        </label>
+        <label class="input-with-unit" for="existingSavingsOne-eur" data-currency-input="EUR" hidden>
+          <input id="existingSavingsOne-eur" name="existingSavingsOne-eur" type="number" min="0" step="any" inputmode="decimal" aria-labelledby="existingSavingsOne-label existingSavingsOne-eur-unit" aria-describedby="existingSavingsOne-converted">
+          <span id="existingSavingsOne-eur-unit" class="input-unit">EUR</span>
+        </label>
+        <output id="existingSavingsOne-converted" class="converted-amount" data-converted-for="existingSavingsOne" for="existingSavingsOne existingSavingsOne-eur exchangeRate" aria-live="off">—</output>
+      </div>
+      <button class="text-button fixed-expense-remove" type="button" aria-label="Remove savings" data-remove-savings>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+          <path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 10v6m4-6v6"/>
+        </svg>
+      </button>
+    </div>
+  </template>
+  <template id="savings-contribution-template">
+    <div class="contribution">
+      <div class="field money-field mobile-inline-field">
+        <span id="savingsOne-label">Savings contribution 1</span>
+        <div class="money-inputs">
+          <label class="input-with-unit" for="savingsOne" data-currency-input="DKK">
+            <input id="savingsOne" name="savingsOne" type="number" min="0" step="any" inputmode="decimal" aria-labelledby="savingsOne-label savingsOne-dkk-unit" data-money aria-describedby="savingsOne-converted">
+            <span id="savingsOne-dkk-unit" class="input-unit">DKK</span>
+          </label>
+          <label class="input-with-unit" for="savingsOne-eur" data-currency-input="EUR" hidden>
+            <input id="savingsOne-eur" name="savingsOne-eur" type="number" min="0" step="any" inputmode="decimal" aria-labelledby="savingsOne-label savingsOne-eur-unit" aria-describedby="savingsOne-converted">
+            <span id="savingsOne-eur-unit" class="input-unit">EUR</span>
+          </label>
+          <output id="savingsOne-converted" class="converted-amount" data-converted-for="savingsOne" for="savingsOne savingsOne-eur exchangeRate" aria-live="off">—</output>
+        </div>
+      </div>
+      <div class="contribution-slider">
+        <div class="contribution-slider-label">
+          <label for="savingsOne-share">Share of savings 1</label>
+          <output id="savingsOne-percent" for="savingsOne-share" aria-live="off">0%</output>
+        </div>
+        <input type="range" id="savingsOne-share" name="savingsOne-share" min="0" max="100" step=".1" value="0" aria-describedby="contribution-help">
+      </div>
+    </div>
+  </template>
+  <template id="plan-income-template">
+    <div class="field money-field income-row">
+      <span class="income-row-label" data-plan-income-label></span>
+      <div class="money-inputs">
+        <label class="input-with-unit" data-currency-input="DKK">
+          <input type="number" min="0" step="any" inputmode="decimal" data-money data-plan-income-amount>
+          <span class="input-unit" data-plan-income-unit>DKK</span>
+        </label>
+        <label class="input-with-unit" data-currency-input="EUR" hidden>
+          <input type="number" min="0" step="any" inputmode="decimal" data-plan-income-amount>
+          <span class="input-unit" data-plan-income-unit>EUR</span>
+        </label>
+        <output class="converted-amount" data-plan-income-converted aria-live="off">—</output>
+      </div>
+      <label class="field income-period">
+        <span class="visually-hidden" data-plan-income-frequency-label>Income frequency</span>
+        <span class="select-wrap">
+          <select data-plan-income-period>
+            <option value="monthly">Monthly</option>
+            <option value="yearly">Yearly</option>
+          </select>
+        </span>
+      </label>
+      <button class="text-button fixed-expense-remove" type="button" aria-label="Remove income" data-remove-plan-income>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+          <path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 10v6m4-6v6"/>
+        </svg>
+      </button>
+    </div>
+  </template>
+  <template id="purchase-cost-template">
+    <div class="purchase-cost-row">
+      <label class="field">
+        <span>Cost name</span>
+        <input type="text" data-cost-name>
+      </label>
+      <div class="field money-field">
+        <span>Amount</span>
+        <div class="money-inputs">
+          <label class="input-with-unit" data-currency-input="DKK">
+            <input type="number" min="0" step="any" inputmode="decimal" data-cost-amount>
+            <span class="input-unit" data-cost-unit>DKK</span>
+          </label>
+          <label class="input-with-unit" data-currency-input="EUR" hidden>
+            <input type="number" min="0" step="any" inputmode="decimal" data-cost-amount>
+            <span class="input-unit" data-cost-unit>EUR</span>
+          </label>
+          <span class="converted-amount" data-cost-converted>—</span>
+        </div>
+      </div>
+      <button class="text-button" type="button" data-cost-remove>Remove</button>
+    </div>
+  </template>
+  <template id="living-expense-period-template">
+    <label class="field living-expense-period">
+      <span class="visually-hidden" data-living-expense-period-label>Frequency</span>
+      <span class="select-wrap">
+        <select>
+          <option value="monthly">Monthly</option>
+          <option value="quarterly">Quarterly</option>
+          <option value="half-yearly">Half-yearly</option>
+          <option value="yearly">Yearly</option>
+        </select>
+      </span>
+    </label>
+    <output class="field-hint living-expense-monthly" aria-live="off" hidden></output>
+  </template>
   <template id="fixed-bill-template">
     <fieldset class="fixed-bill">
       <legend data-bill-title></legend>
       <div class="fixed-bill-controls">
+        <span class="fixed-bill-row-name" data-bill-row-name aria-hidden="true" hidden></span>
         <label class="field" data-bill-label="amount">
-          <span>Bill amount</span>
+          <span>Amount</span>
           <input type="number" min="0" step="any" inputmode="decimal" data-bill-input="amount">
-        </label>
-        <label class="field" data-bill-label="currency">
-          <span>Currency</span>
-          <span class="select-wrap">
-            <select data-bill-input="currency">
-              <option value="DKK">DKK</option>
-              <option value="EUR">EUR</option>
-            </select>
-          </span>
         </label>
         <label class="field" data-bill-label="period">
           <span>Frequency</span>
@@ -863,6 +905,15 @@
               <option value="quarterly">Quarterly</option>
               <option value="half-yearly">Half-yearly</option>
               <option value="yearly">Yearly</option>
+            </select>
+          </span>
+        </label>
+        <label class="field" data-bill-label="currency">
+          <span>Currency</span>
+          <span class="select-wrap">
+            <select data-bill-input="currency">
+              <option value="DKK">DKK</option>
+              <option value="EUR">EUR</option>
             </select>
           </span>
         </label>
@@ -878,21 +929,35 @@
       <legend data-vehicle-title></legend>
       <div class="fixed-bill-list">
         <div data-vehicle-bill="payment"></div>
+        <button class="text-button fixed-expense-remove" type="button" aria-label="Remove vehicle payment" data-remove-vehicle-payment hidden>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+            <path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 10v6m4-6v6"/>
+          </svg>
+        </button>
+        <button class="text-button" type="button" data-add-vehicle-payment hidden>Add payment</button>
         <div data-vehicle-bill="fee"></div>
-        <button class="text-button fixed-expense-remove" type="button" data-remove-vehicle hidden>Remove vehicle</button>
+        <button class="text-button fixed-expense-remove" type="button" aria-label="Remove vehicle" data-remove-vehicle hidden>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+            <path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 10v6m4-6v6"/>
+          </svg>
+        </button>
       </div>
     </fieldset>
   </template>
   <template id="fixed-named-bill-template">
     <fieldset class="fixed-expense-card" data-named-bill>
-      <legend data-named-bill-title></legend>
+      <legend class="visually-hidden" data-named-bill-title></legend>
       <div class="fixed-bill-list">
-        <label class="field">
+        <label class="field mobile-inline-field" data-bill-label="name">
           <span data-named-bill-name-label>Bill name</span>
           <input type="text" data-fixed-bill-name>
         </label>
         <div data-named-bill-slot></div>
-        <button class="text-button fixed-expense-remove" type="button" data-remove-named-bill hidden>Remove bill</button>
+        <button class="text-button fixed-expense-remove" type="button" aria-label="Remove bill" data-remove-named-bill hidden>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+            <path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 10v6m4-6v6"/>
+          </svg>
+        </button>
       </div>
     </fieldset>
   </template>

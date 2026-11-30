@@ -1,23 +1,51 @@
 import { monthlyInsuranceCost } from './loan.js';
 
-const BILL_KEYS = ['fixedServices', 'fixedOther'];
-const LEGACY_BILL_KEYS = [...BILL_KEYS, 'fixedPower', 'fixedHeating', 'fixedVehiclePayments'];
+const LEGACY_SUBSCRIPTION_NAMES = {
+  fixedServices: 'Phone, internet & subscriptions',
+  fixedOther: 'Other fixed expenses',
+};
+const LEGACY_BILL_KEYS = [...Object.keys(LEGACY_SUBSCRIPTION_NAMES), 'fixedPower', 'fixedHeating', 'fixedVehiclePayments'];
 const LEGACY_FIXED_KEYS = [...LEGACY_BILL_KEYS, 'annualInsurance', 'insuranceDiscount', 'semiannualVehicleFee'];
 const MONTHS_PER_PAYMENT = { monthly: 1, quarterly: 3, 'half-yearly': 6, yearly: 12 };
+const VEHICLE_PAYMENT_NAME = 'Vehicle payments';
+const VEHICLE_FEE_NAME = 'Vehicle fee';
+const LIVING_EXPENSE_NAMES = {
+  groceries: 'Groceries',
+  transport: 'Transport',
+  clothing: 'Clothing',
+  entertainment: 'Entertainment',
+  teenager: 'Teenager and activities',
+  holidaySavings: 'Holiday savings',
+  maintenanceReserve: 'Maintenance reserve',
+  unexpected: 'Unexpected expenses',
+};
+export const livingExpenseKeys = Object.freeze(Object.keys(LIVING_EXPENSE_NAMES));
 
 const isRecord = value => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 const isAmount = value => Number.isFinite(value) && value >= 0;
+const isPeriod = value => typeof value === 'string' && Object.hasOwn(MONTHS_PER_PAYMENT, value);
 const cents = value => Math.round(value * 100);
 
 export function newFixedBill(currency = 'DKK', period = 'monthly') {
   return { amount: 0, currency, period };
 }
 
+export function newVehiclePayment(currency = 'DKK') {
+  return {label: VEHICLE_PAYMENT_NAME, ...newFixedBill(currency)};
+}
+
 export function newVehicle(currency = 'DKK') {
-  return { payment: newFixedBill(currency), fee: newFixedBill(currency, 'half-yearly') };
+  return {
+    payment: newVehiclePayment(currency),
+    fee: {label: VEHICLE_FEE_NAME, ...newFixedBill(currency, 'half-yearly')},
+  };
 }
 
 export function newHomeBill(currency = 'DKK', label = '') {
+  return {label, ...newFixedBill(currency)};
+}
+
+export function newSubscription(currency = 'DKK', label = '') {
   return {label, ...newFixedBill(currency)};
 }
 
@@ -28,42 +56,76 @@ export function newInsurancePolicy(currency = 'DKK') {
 function normalizeBill(value) {
   if (!isRecord(value)) return null;
   const {amount, currency, period} = value;
-  if (!isAmount(amount) || !['DKK', 'EUR'].includes(currency) ||
-      typeof period !== 'string' || !Object.hasOwn(MONTHS_PER_PAYMENT, period)) return null;
+  if (!isAmount(amount) || !['DKK', 'EUR'].includes(currency) || !isPeriod(period)) return null;
   return {amount, currency, period};
+}
+
+function normalizeLivingExpenseProperties(value, defaultValue, validate) {
+  if (!isRecord(value)) return null;
+  const properties = {};
+  for (const key of livingExpenseKeys) {
+    const property = Object.hasOwn(value, key) ? value[key] : defaultValue(key);
+    if (!validate(property)) return null;
+    properties[key] = property;
+  }
+  return properties;
+}
+
+export function normalizeLivingExpensePeriods(value = {}) {
+  return normalizeLivingExpenseProperties(value, () => 'monthly', isPeriod);
+}
+
+export function normalizeLivingExpenseNames(value = {}) {
+  return normalizeLivingExpenseProperties(value, key => LIVING_EXPENSE_NAMES[key], name => typeof name === 'string');
+}
+
+function normalizeNamedBill(value) {
+  const bill = normalizeBill(value);
+  return bill && typeof value.label === 'string' ? {label: value.label, ...bill} : null;
 }
 
 function normalizeNamedBills(values) {
   if (!Array.isArray(values)) return null;
   const bills = [];
   for (const value of values) {
-    const bill = normalizeBill(value);
-    if (!bill || typeof value.label !== 'string') return null;
-    bills.push({label: value.label, ...bill});
+    const bill = normalizeNamedBill(value);
+    if (!bill) return null;
+    bills.push(bill);
   }
   return bills;
 }
 
-function normalizeCurrent(input) {
-  if (!isRecord(input) || !isRecord(input.fixedBills) || !Array.isArray(input.vehicles)) return null;
+function legacySubscriptions(bills) {
+  if (!isRecord(bills)) return null;
+  const entries = [];
+  for (const [key, label] of Object.entries(LEGACY_SUBSCRIPTION_NAMES)) {
+    const bill = normalizeBill(bills[key]);
+    if (!bill) return null;
+    entries.push({label, ...bill});
+  }
+  return entries;
+}
+
+function legacyVehicle(payment, fee) {
+  return {payment: {label: VEHICLE_PAYMENT_NAME, ...payment}, fee: {label: VEHICLE_FEE_NAME, ...fee}};
+}
+
+function normalizeCurrent(input, named) {
+  if (!Array.isArray(input.vehicles)) return null;
   const homeBills = normalizeNamedBills(input.homeBills);
   const insurancePolicies = normalizeNamedBills(input.insurancePolicies);
-  if (!homeBills || !insurancePolicies) return null;
-  const fixedBills = {};
-  for (const key of BILL_KEYS) {
-    const bill = normalizeBill(input.fixedBills[key]);
-    if (!bill) return null;
-    fixedBills[key] = bill;
-  }
+  const subscriptions = named ? normalizeNamedBills(input.subscriptions) : legacySubscriptions(input.fixedBills);
+  if (!homeBills || !insurancePolicies || !subscriptions) return null;
+  const normalizeVehicleBill = named ? normalizeNamedBill : normalizeBill;
   const vehicles = [];
   for (const vehicle of input.vehicles) {
     if (!isRecord(vehicle)) return null;
-    const payment = normalizeBill(vehicle.payment);
-    const fee = normalizeBill(vehicle.fee);
-    if (!payment || !fee) return null;
-    vehicles.push({payment, fee});
+    const payment = normalizeVehicleBill(vehicle.payment);
+    const fee = normalizeVehicleBill(vehicle.fee);
+    if (!fee || (!payment && !(named && vehicle.payment === null))) return null;
+    vehicles.push(named ? {payment, fee} : legacyVehicle(payment, fee));
   }
-  return {fixedBills, homeBills, vehicles, insurancePolicies};
+  return {subscriptions, homeBills, vehicles, insurancePolicies};
 }
 
 function decimalParts(value) {
@@ -74,13 +136,25 @@ function decimalParts(value) {
   return scale < 0 ? [digits * 10n ** BigInt(-scale), 0] : [digits, scale];
 }
 
-function monthlyCents(bill, rate) {
+function monthlyCents(bill, rate, expenseType = 'fixed') {
   const [amount, amountScale] = decimalParts(bill.amount);
   const [fx, fxScale] = bill.currency === 'EUR' ? rate : [1n, 0];
   const divisor = BigInt(MONTHS_PER_PAYMENT[bill.period]) * 10n ** BigInt(amountScale + fxScale);
   const result = Number((amount * fx * 100n + divisor / 2n) / divisor);
-  if (!Number.isSafeInteger(result)) throw new RangeError('The monthly fixed expenses are too large.');
+  if (!Number.isSafeInteger(result)) throw new RangeError(`The monthly ${expenseType} expenses are too large.`);
   return result;
+}
+
+export function monthlyLivingExpenseAmounts(plan) {
+  const periods = isRecord(plan) && normalizeLivingExpensePeriods(plan.expensePeriods);
+  if (!periods) throw new RangeError('Check the living expense payment periods.');
+
+  return Object.fromEntries(livingExpenseKeys.map(key => {
+    const amount = plan[key] === undefined ? 0 : plan[key];
+    if (!isAmount(amount)) throw new RangeError('Check the living expense amounts.');
+    const bill = {amount, currency: 'DKK', period: periods[key]};
+    return [key, monthlyCents(bill, [1n, 0], 'living') / 100];
+  }));
 }
 
 function annualPolicyFromLegacy(annualPremium, discount) {
@@ -110,7 +184,7 @@ function normalizeLegacy(input, version) {
     const other = legacyBill(input.staticExpenses, 'monthly', false);
     if (!other) return null;
     return {
-      fixedBills: {fixedServices: newFixedBill(), fixedOther: other},
+      subscriptions: legacySubscriptions({fixedServices: newFixedBill(), fixedOther: other}),
       homeBills: [newHomeBill('DKK', 'Electricity'), newHomeBill('DKK', 'Heating')],
       vehicles: [newVehicle()],
       insurancePolicies: [newInsurancePolicy()],
@@ -137,25 +211,26 @@ function normalizeLegacy(input, version) {
   }
   const {fixedPower, fixedHeating, fixedVehiclePayments: payment, ...fixedBills} = bills;
   const homeBills = [{label: 'Electricity', ...fixedPower}, {label: 'Heating', ...fixedHeating}];
-  return {fixedBills, homeBills, vehicles: [{payment, fee}], insurancePolicies: [policy]};
+  return {subscriptions: legacySubscriptions(fixedBills), homeBills, vehicles: [legacyVehicle(payment, fee)], insurancePolicies: [policy]};
 }
 
 export function normalizeFixedExpenses(input, schemaVersion = null) {
   if (!isRecord(input)) return null;
   let version = schemaVersion;
   if (version === null) {
-    if (['fixedBills', 'homeBills', 'vehicles', 'insurancePolicies'].some(key => Object.hasOwn(input, key))) version = 5;
+    if (Object.hasOwn(input, 'subscriptions')) version = 10;
+    else if (['fixedBills', 'homeBills', 'vehicles', 'insurancePolicies'].some(key => Object.hasOwn(input, key))) version = 5;
     else if (LEGACY_BILL_KEYS.some(key => Object.hasOwn(input, key + 'Annual') || Object.hasOwn(input, key + 'Period'))) version = 4;
     else if (LEGACY_FIXED_KEYS.some(key => Object.hasOwn(input, key))) version = 3;
     else version = 1;
   }
-  if (version === 5) return normalizeCurrent(input);
+  if ([5, 6, 7, 8, 9, 10].includes(version)) return normalizeCurrent(input, version === 10);
   if (![1, 2, 3, 4].includes(version)) return null;
   return normalizeLegacy(input, version);
 }
 
 export function fixedExpenseTotals(plan) {
-  const fixed = normalizeCurrent(plan);
+  const fixed = isRecord(plan) && normalizeCurrent(plan, Object.hasOwn(plan, 'subscriptions'));
   if (!fixed || !isAmount(plan.exchangeRate) || plan.exchangeRate === 0) {
     throw new RangeError('Check the fixed expense amounts, currencies, payment periods and exchange rate.');
   }
@@ -166,16 +241,16 @@ export function fixedExpenseTotals(plan) {
     total += value;
     return value / 100;
   }
-  const bills = Object.fromEntries(Object.entries(fixed.fixedBills).map(([key, bill]) => [key, monthlyAmount(bill)]));
+  const subscriptions = fixed.subscriptions.map(monthlyAmount);
   const homeBills = fixed.homeBills.map(monthlyAmount);
-  const vehicles = fixed.vehicles.map(({payment, fee}) => ({payment: monthlyAmount(payment), fee: monthlyAmount(fee)}));
+  const vehicles = fixed.vehicles.map(({payment, fee}) => ({payment: payment ? monthlyAmount(payment) : null, fee: monthlyAmount(fee)}));
   const insurancePolicies = fixed.insurancePolicies.map(monthlyAmount);
   if (!Number.isSafeInteger(total)) throw new RangeError('The monthly fixed expenses are too large.');
-  return {staticExpenses: total / 100, bills, homeBills, vehicles, insurancePolicies};
+  return {staticExpenses: total / 100, subscriptions, homeBills, vehicles, insurancePolicies};
 }
 
 export function legacyFixedSnapshot(plan, totals = fixedExpenseTotals(plan)) {
-  const vehiclePayment = totals.vehicles.reduce((total, vehicle) => total + cents(vehicle.payment), 0);
+  const vehiclePayment = totals.vehicles.reduce((total, vehicle) => total + cents(vehicle.payment ?? 0), 0);
   const vehicleFee = totals.vehicles.reduce((total, vehicle) => total + cents(vehicle.fee), 0);
   const insurance = totals.insurancePolicies.reduce((total, policy) => total + cents(policy), 0);
   const snapshot = {
@@ -186,7 +261,9 @@ export function legacyFixedSnapshot(plan, totals = fixedExpenseTotals(plan)) {
   };
   const [fixedPower = 0, ...additionalHomeBills] = totals.homeBills;
   const heating = additionalHomeBills.reduce((total, bill) => total + cents(bill), 0);
-  const bills = {...totals.bills, fixedPower, fixedHeating: heating / 100, fixedVehiclePayments: vehiclePayment / 100};
+  const [fixedServices = 0, ...otherSubscriptions] = totals.subscriptions;
+  const fixedOther = otherSubscriptions.reduce((total, amount) => total + cents(amount), 0) / 100;
+  const bills = {fixedServices, fixedOther, fixedPower, fixedHeating: heating / 100, fixedVehiclePayments: vehiclePayment / 100};
   for (const [key, amount] of Object.entries(bills)) {
     snapshot[key] = amount;
     snapshot[key + 'Annual'] = cents(amount) * 12 / 100;

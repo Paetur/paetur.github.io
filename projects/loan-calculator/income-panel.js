@@ -12,7 +12,8 @@ const fieldIds = {
 };
 const grossFields = ['incomeWithoutBenefits', 'incomeWithBenefits'];
 const rateFields = ['employeePensionRate', 'adjustmentRate'];
-const incomeLabels = { incomeOne: 'Income 1', incomeTwo: 'Income 2' };
+const legacyIncomeIds = ['incomeOne', 'incomeTwo'];
+const legacyAdjustmentRates = new Map([['incomeOne', 12.5], ['incomeTwo', 1.5]]);
 const decimal = new Intl.NumberFormat('en-GB', {maximumFractionDigits: 2});
 const roundCents = amount => Math.round(amount * 100) / 100;
 const percent = rate => decimal.format(rate) + '%';
@@ -21,11 +22,12 @@ function municipalityFor(key) {
   return typeof key === 'string' && Object.hasOwn(MUNICIPALITIES_2026, key) ? MUNICIPALITIES_2026[key] : null;
 }
 
-function newDraft(adjustmentRate) {
+function newDraft(incomeId) {
   return {
     period: 'yearly', incomeWithoutBenefits: 0, incomeWithBenefits: 0,
     municipality: '', churchMember: false, churchParish: '',
-    childrenUnder7: 0, children7to17: 0, ageGroup: '', employeePensionRate: 0, adjustmentRate,
+    childrenUnder7: 0, children7to17: 0, ageGroup: '', employeePensionRate: 0,
+    adjustmentRate: legacyAdjustmentRates.get(incomeId) ?? 0,
   };
 }
 
@@ -41,12 +43,17 @@ function validParish(local, value) {
   return value === '' || Boolean(local && (value === 'standard' || local.parishes.some(({id}) => id === value)));
 }
 
-export function parseIncomeCalculatorSnapshot(snapshot) {
+export function parseIncomeCalculatorSnapshot(snapshot, ids = legacyIncomeIds) {
   const active = snapshot?.active;
-  if (typeof active !== 'string' || !Object.hasOwn(incomeLabels, active)) return null;
-  const drafts = {};
-  const draftKeys = Object.keys(newDraft(0));
-  for (const key of Object.keys(incomeLabels)) {
+  if (!ids.length) {
+    const drafts = snapshot?.drafts;
+    return active === null && drafts && typeof drafts === 'object' && !Array.isArray(drafts) && !Object.keys(drafts).length
+      ? {drafts: {}, active: null} : null;
+  }
+  if (typeof active !== 'string' || !ids.includes(active)) return null;
+  const drafts = new Map();
+  const draftKeys = Object.keys(newDraft());
+  for (const key of ids) {
     const draft = snapshot.drafts?.[key];
     if (!draft || !['monthly', 'yearly'].includes(draft.period) ||
         typeof draft.churchMember !== 'boolean' ||
@@ -54,9 +61,9 @@ export function parseIncomeCalculatorSnapshot(snapshot) {
     const local = municipalityFor(draft.municipality);
     if ((draft.municipality !== '' && !local) || !validParish(local, draft.churchParish) ||
         (draft.ageGroup !== '' && !validAgeGroup(draft.ageGroup))) return null;
-    drafts[key] = Object.fromEntries(draftKeys.map(field => [field, draft[field]]));
+    drafts.set(key, Object.fromEntries(draftKeys.map(field => [field, draft[field]])));
   }
-  return {drafts, active};
+  return {drafts: Object.fromEntries(drafts), active};
 }
 
 function readSavedDrafts(key) {
@@ -67,11 +74,14 @@ function readSavedDrafts(key) {
   }
 }
 
-function restoreDrafts() {
-  const drafts = {incomeOne: newDraft(12.5), incomeTwo: newDraft(1.5)};
+function restoreDrafts(ids) {
+  const drafts = new Map();
   const current = readSavedDrafts(storageKey);
   const saved = current || readSavedDrafts(legacyStorageKey);
-  for (const [key, draft] of Object.entries(drafts)) {
+  // Keep drafts for profiles that a plan-only import has hidden.
+  for (const key of new Set([...ids, ...Object.keys(saved?.drafts ?? {})])) {
+    const draft = newDraft(key);
+    drafts.set(key, draft);
     const candidate = saved?.drafts?.[key];
     if (!candidate) continue;
     if (['monthly', 'yearly'].includes(candidate.period)) draft.period = candidate.period;
@@ -95,14 +105,25 @@ function restoreDrafts() {
       }
     }
   }
-  const active = typeof saved?.active === 'string' && Object.hasOwn(drafts, saved.active) ? saved.active : 'incomeOne';
+  const active = ids.includes(saved?.active) ? saved.active : (ids[0] ?? null);
   return {drafts, active};
 }
 
-export function createIncomeCalculator({moneyPair, preciseMoney, detailList, applyIncome, getCurrency, deductionMoney}) {
+export function createIncomeCalculator({
+  moneyPair, preciseMoney, detailList, applyIncome, outputCurrencies, deductionMoney, showEventNotice, zeroBlankNumber,
+  getIncomeIds, onAddIncome, onRemoveIncome,
+}) {
   const byId = id => document.getElementById(id);
   const form = byId('income-calculator-form');
-  const person = byId('tax-person');
+  const incomeTabs = byId('tax-income-tabs');
+  const addIncome = byId('tax-add-income');
+  const incomePanel = byId('tax-income-person-panel');
+  const removeIncome = document.createElement('button');
+  removeIncome.id = 'tax-delete-income';
+  removeIncome.className = 'text-button';
+  removeIncome.type = 'button';
+  removeIncome.textContent = 'Delete Income';
+  addIncome.after(removeIncome);
   const period = byId('tax-period');
   const municipality = byId('tax-municipality');
   const church = byId('tax-church-member');
@@ -129,17 +150,19 @@ export function createIncomeCalculator({moneyPair, preciseMoney, detailList, app
   const fields = Object.entries(fieldIds).map(([key, id]) => [key, byId(id)]);
   const fieldKeys = new Map(fields.map(([key, input]) => [input, key]));
   const invalid = new Set();
-  const restored = restoreDrafts();
+  const tabButtons = new Map();
+  const restored = restoreDrafts(getIncomeIds());
   let drafts = restored.drafts;
+  let incomeIds = [];
+  let activeIncome;
   let result = null;
   let parishMunicipality;
   municipality.append(...Object.entries(MUNICIPALITIES_2026).map(([key, local]) => new Option(local.name, key)));
   payrollAge.append(...Object.entries(PAYROLL_AGE_GROUPS).map(([key, name]) => new Option(name, key)));
-  person.value = restored.active;
 
   function saveDrafts() {
     try {
-      localStorage.setItem(storageKey, JSON.stringify({drafts, active: person.value}));
+      localStorage.setItem(storageKey, JSON.stringify({drafts: Object.fromEntries(drafts), active: activeIncome}));
     } catch {
       // Keep the current drafts available for this session.
     }
@@ -148,21 +171,99 @@ export function createIncomeCalculator({moneyPair, preciseMoney, detailList, app
   function snapshot() {
     if (invalid.size) throw new Error('Check the highlighted fields in Income Tax before saving JSON.');
     return {
-      drafts: Object.fromEntries(Object.entries(drafts).map(([key, draft]) => [key, {...draft}])),
-      active: person.value,
+      drafts: Object.fromEntries(incomeIds.map(id => [id, {...drafts.get(id)}])),
+      active: activeIncome,
     };
   }
 
   function loadSnapshot(next) {
-    drafts = next.drafts;
-    person.value = next.active;
-    status.textContent = '';
-    showDraft();
-    saveDrafts();
+    drafts = new Map(Object.entries(next.drafts));
+    activeIncome = undefined;
+    syncIncomes({active: next.active});
   }
 
-  function showField(key, input) {
-    const draft = drafts[person.value];
+  function resetDrafts() {
+    let cleared = true;
+    for (const key of [storageKey, legacyStorageKey]) {
+      try {
+        localStorage.removeItem(key);
+      } catch {
+        cleared = false;
+      }
+    }
+    drafts = new Map();
+    activeIncome = undefined;
+    syncIncomes({persist: false});
+    return cleared;
+  }
+
+  function selectIncome(id, {focus = false, persist = true} = {}) {
+    const changed = activeIncome !== id;
+    activeIncome = id;
+    for (const [tabId, button] of tabButtons) {
+      button.setAttribute('aria-selected', String(tabId === id));
+      button.tabIndex = tabId === id ? 0 : -1;
+    }
+    const selected = tabButtons.get(id);
+    incomeTabs.hidden = !selected;
+    incomePanel.hidden = !selected;
+    removeIncome.hidden = !selected;
+    if (selected) {
+      incomePanel.setAttribute('aria-labelledby', selected.id);
+      removeIncome.setAttribute('aria-label', 'Delete ' + selected.textContent);
+    } else {
+      incomePanel.removeAttribute('aria-labelledby');
+    }
+    if (changed) {
+      showEventNotice(status);
+      showDraft();
+    }
+    if (persist) saveDrafts();
+    render();
+    if (focus) (selected ?? addIncome).focus();
+  }
+
+  function mountIncomeTab(id, index) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.id = 'tax-tab-' + id;
+    button.dataset.incomeId = id;
+    button.setAttribute('role', 'tab');
+    button.setAttribute('aria-controls', incomePanel.id);
+    button.textContent = 'Income ' + (index + 1);
+    button.addEventListener('click', () => selectIncome(id, {focus: true}));
+    button.addEventListener('keydown', event => {
+      const last = incomeIds.length - 1;
+      const positions = {
+        ArrowLeft: index === 0 ? last : index - 1,
+        ArrowRight: index === last ? 0 : index + 1,
+        Home: 0,
+        End: last,
+      };
+      if (!Object.hasOwn(positions, event.key)) return;
+      event.preventDefault();
+      selectIncome(incomeIds[positions[event.key]], {focus: true});
+    });
+    tabButtons.set(id, button);
+    return button;
+  }
+
+  function syncIncomes({removed, active = activeIncome, focus = false, persist = true} = {}) {
+    const ids = [...getIncomeIds()];
+    if (removed !== undefined) drafts.delete(removed);
+    for (const id of ids) {
+      if (!drafts.has(id)) drafts.set(id, newDraft(id));
+    }
+    const changed = ids.length !== incomeIds.length || ids.some((id, index) => id !== incomeIds[index]);
+    if (changed) {
+      incomeIds = ids;
+      tabButtons.clear();
+      incomeTabs.replaceChildren(...incomeIds.map(mountIncomeTab));
+    }
+    selectIncome(incomeIds.includes(active) ? active : (incomeIds[0] ?? null), {focus, persist});
+  }
+
+  function showField(key, input, draft = drafts.get(activeIncome)) {
     const scale = grossFields.includes(key) && draft.period === 'monthly' ? 12 : 1;
     input.value = scale === 1 ? draft[key] : roundCents(draft[key] / scale);
   }
@@ -187,13 +288,13 @@ export function createIncomeCalculator({moneyPair, preciseMoney, detailList, app
 
   function showDraft() {
     invalid.clear();
-    const draft = drafts[person.value];
+    const draft = drafts.get(activeIncome) ?? newDraft();
     period.value = draft.period;
     payrollAge.value = draft.ageGroup;
     showLocalFields(draft);
     for (const [key, input] of fields) {
       input.removeAttribute('aria-invalid');
-      showField(key, input);
+      showField(key, input, draft);
     }
   }
 
@@ -218,8 +319,7 @@ export function createIncomeCalculator({moneyPair, preciseMoney, detailList, app
   }
 
   function renderBreakdown(values) {
-    const currency = getCurrency();
-    const units = currency + ' · ' + (currency === 'DKK' ? 'EUR' : 'DKK');
+    const units = outputCurrencies().join(' · ');
     const annualFigures = [
       ['Gross A-income', values.gross],
       ['Taxable pay after employee pension', values.taxablePay],
@@ -275,12 +375,26 @@ export function createIncomeCalculator({moneyPair, preciseMoney, detailList, app
       </section>`;
   }
 
+  function clearResult() {
+    monthly.textContent = '—';
+    annual.textContent = '—';
+    effective.textContent = '—';
+    breakdown.replaceChildren();
+  }
+
   function render() {
     result = null;
-    const draft = drafts[person.value];
+    errors.textContent = '';
+    const draft = drafts.get(activeIncome);
+    if (!draft) {
+      localRates.textContent = '';
+      apply.disabled = true;
+      breakdownSection.hidden = true;
+      clearResult();
+      return;
+    }
     const local = municipalityFor(draft.municipality);
     renderInputSummaries(draft, local);
-    errors.textContent = '';
     if (invalid.size) {
       errors.textContent = 'Enter amounts of zero or more and rates from 0% to 100%.';
     } else if (!local) {
@@ -298,14 +412,11 @@ export function createIncomeCalculator({moneyPair, preciseMoney, detailList, app
     }
     localRates.textContent = local ? 'Municipal tax ' + percent(local.municipalRate) +
       (result ? ' · Church tax ' + percent(result.churchRate) : '') : '';
-    apply.textContent = 'Use for ' + incomeLabels[person.value];
+    apply.textContent = 'Use for ' + tabButtons.get(activeIncome).textContent;
     apply.disabled = !result || result.annualNet < 0;
     breakdownSection.hidden = !result;
     if (!result) {
-      monthly.textContent = '—';
-      annual.textContent = '—';
-      effective.textContent = '—';
-      breakdown.replaceChildren();
+      clearResult();
       return;
     }
     if (result.annualNet < 0) errors.textContent = 'Your plan requires a take-home income of zero or more.';
@@ -316,16 +427,18 @@ export function createIncomeCalculator({moneyPair, preciseMoney, detailList, app
   }
 
   form.addEventListener('submit', event => event.preventDefault());
+  form.addEventListener('focusout', ({target}) => {
+    if (fieldKeys.has(target)) zeroBlankNumber(target);
+  });
   form.addEventListener('invalid', ({target}) => {
     const section = target.closest('details');
     if (section) section.open = true;
   }, true);
   form.addEventListener('input', event => {
     const input = event.target;
-    const draft = drafts[person.value];
-    if (input === person) {
-      showDraft();
-    } else if (input === period) {
+    const draft = drafts.get(activeIncome);
+    if (!draft) return;
+    if (input === period) {
       draft.period = period.value;
       for (const [key, amountInput] of fields) {
         if (grossFields.includes(key) && !invalid.has(amountInput)) showField(key, amountInput);
@@ -355,21 +468,25 @@ export function createIncomeCalculator({moneyPair, preciseMoney, detailList, app
         draft[key] = value;
       }
     }
-    status.textContent = '';
+    showEventNotice(status);
     saveDrafts();
     render();
   });
+  addIncome.addEventListener('click', onAddIncome);
+  removeIncome.addEventListener('click', () => {
+    if (activeIncome !== null) onRemoveIncome(activeIncome);
+  });
   apply.addEventListener('click', () => {
     if (apply.disabled) return;
-    status.textContent = '';
+    showEventNotice(status);
     try {
       const amount = roundCents(result.annualNet);
-      applyIncome(person.value, amount);
-      status.textContent = 'Applied ' + preciseMoney(amount, 'DKK') + ' per year to ' + incomeLabels[person.value] + '.';
+      applyIncome(activeIncome, amount);
+      showEventNotice(status, 'Applied ' + preciseMoney(amount, 'DKK') + ' per year to ' + tabButtons.get(activeIncome).textContent + '.');
     } catch (error) {
       errors.textContent = error.message;
     }
   });
-  showDraft();
-  return {render, snapshot, loadSnapshot};
+  syncIncomes({active: restored.active, persist: false});
+  return {render, snapshot, loadSnapshot, syncIncomes, resetDrafts};
 }

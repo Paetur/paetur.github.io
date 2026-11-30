@@ -2,7 +2,7 @@
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict'),cp=require('node:child_process'),vm=require('node:vm');
 const root=path.resolve(__dirname,'..'),site=path.join(root,'_site');
 const paths=[];function walk(dir){for(const entry of fs.readdirSync(dir,{withFileTypes:true})){const file=path.join(dir,entry.name);if(entry.isDirectory())walk(file);else paths.push(path.relative(site,file));}}walk(site);
-const calculatorAssets=['index.html','styles.css','app.js','loan.js','fixed-expenses.js','income-panel.js','income-tax.js'];
+const calculatorAssets=['index.html','styles.css','app.js','loan.js','fixed-expenses.js','income-panel.js','income-tax.js','purchase-costs.js'];
 assert.deepEqual(paths.sort(),['.nojekyll','CNAME','assets/site.css','hk-bussar/index.html','index.html','iphone/data.json','iphone/index.html','rsvp-overview/data.json','rsvp-overview/index.html',...calculatorAssets.map(name=>'loan-calculator/'+name)].sort());
 const home=fs.readFileSync(path.join(site,'index.html'),'utf8');
 for(const route of ['iphone/','hk-bussar/','rsvp-overview/','loan-calculator/']){assert.ok(home.includes('href="'+route+'"'));assert.ok(fs.existsSync(path.join(site,route,'index.html')));}

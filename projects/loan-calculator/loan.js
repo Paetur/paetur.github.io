@@ -74,6 +74,7 @@ function readAmounts(plan) {
   const annualSalary = plan.annualSalary == null
     ? amounts.monthlyIncome * 12
     : readCents(plan.annualSalary, 'annualSalary', MAX_AMOUNT * 12);
+  const upfrontPurchaseCosts = readCents(plan.upfrontPurchaseCosts ?? 0, 'Extra purchase costs');
 
   const annualRate = plan.annualRate ?? 0;
   if (!Number.isFinite(annualRate) || annualRate < 0 || annualRate > MAX_RATE) {
@@ -90,6 +91,7 @@ function readAmounts(plan) {
     annualRate,
     annualSalary,
     loan: amounts.purchasePrice - amounts.downPayment,
+    openingCash: amounts.initialSavings - upfrontPurchaseCosts,
     variableExpenses,
     livingExpenses: amounts.staticExpenses + variableExpenses + reserves,
   };
@@ -105,6 +107,7 @@ export function calculateBudget(plan) {
 
   return {
     loan: dkk(amounts.loan),
+    openingCash: dkk(amounts.openingCash),
     equityRate: amounts.purchasePrice > 0 ? amounts.downPayment / amounts.purchasePrice * 100 : 0,
     quarterlyRate: amounts.annualRate / 4,
     variableExpenses: dkk(amounts.variableExpenses),
@@ -145,7 +148,7 @@ export function projectLoan(plan, {cashSweep = true, stopAtBalanceLimit = false}
   const years = [];
   let yearTotals;
   let balance = amounts.loan;
-  let cash = amounts.initialSavings;
+  let cash = amounts.openingCash;
   let quarterOpeningInterest = 0n;
   let quarterInterestAccrued = 0;
   let activeMonthsInQuarter = 0;

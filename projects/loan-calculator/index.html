@@ -136,23 +136,56 @@
                   <output id="monthlyPayment-converted" class="converted-amount" data-converted-for="monthlyPayment" for="monthlyPayment monthlyPayment-eur exchangeRate" aria-live="off">—</output>
                 </div>
               </div>
-              <details class="plan-disclosure plan-disclosure-nested field-wide" aria-describedby="contribution-help">
-                <summary>
-                  <span class="plan-disclosure-label">Down payment from savings</span>
-                  <span class="plan-disclosure-summary">
-                    <span id="plan-down-payment-summary">—</span>
-                  </span>
-                </summary>
-                <div class="plan-disclosure-content">
-                  <p id="contribution-help" class="field-hint">Each slider uses a share of that person's existing savings.</p>
-                  <div id="savings-contribution-rows" class="input-grid contribution-grid"></div>
-                  <div class="input-total field-wide">
-                    <label for="down-payment-total">Initial down payment</label>
-                    <output id="down-payment-total" for="savingsOne savingsTwo">—</output>
-                  </div>
-                </div>
-              </details>
             </div>
+            <details id="mortgage-interest-settings" class="plan-disclosure plan-disclosure-nested">
+              <summary>
+                <span class="plan-disclosure-label">Interest subsidy &amp; rate comparison</span>
+              </summary>
+              <div class="plan-disclosure-content">
+                <div class="mortgage-bank-controls">
+                  <label class="field mortgage-bank-field" for="mortgageBank">
+                    <span>Bank</span>
+                    <span class="select-wrap">
+                      <select id="mortgageBank" name="mortgageBank" aria-describedby="mortgage-rate-help">
+                        <option value="">Custom rates</option>
+                      </select>
+                    </span>
+                  </label>
+                  <label class="mortgage-toggle-field" for="greenMortgage">
+                    <input id="greenMortgage" name="greenMortgage" type="checkbox" aria-describedby="mortgage-rate-help">
+                    <span>Green mortgage</span>
+                  </label>
+                </div>
+                <div class="input-total mortgage-bank-summary">
+                  <label for="mortgage-bank-rate">Plan mortgage rate</label>
+                  <output id="mortgage-bank-rate" for="mortgageBank greenMortgage oilMortgageRate greenMortgageRate annualRate" aria-live="polite">—</output>
+                </div>
+                <div class="input-grid mortgage-rate-fields" aria-describedby="mortgage-rate-help">
+                  <label class="field" for="oilMortgageRate">
+                    <span>Oil / standard mortgage rate</span>
+                    <span class="input-with-unit">
+                      <input id="oilMortgageRate" name="oilMortgageRate" type="number" min="0" max="30" step="any" inputmode="decimal" value="4.65">
+                      <span class="input-unit">%</span>
+                    </span>
+                  </label>
+                  <label class="field" for="greenMortgageRate">
+                    <span>Green mortgage rate</span>
+                    <span class="input-with-unit">
+                      <input id="greenMortgageRate" name="greenMortgageRate" type="number" min="0" max="30" step="any" inputmode="decimal" value="4.45">
+                      <span class="input-unit">%</span>
+                    </span>
+                  </label>
+                </div>
+                <p id="mortgage-rate-help" class="field-hint">Choose a bank to fill its published starting rates. Changing the bank or Green mortgage updates Annual interest. Both rates are editable. <a id="mortgage-rate-source" target="_blank" rel="noopener" hidden>Published bank rates</a></p>
+                <div class="mortgage-subsidy-option">
+                  <label class="mortgage-toggle-field" for="interestSubsidyEnabled">
+                    <input id="interestSubsidyEnabled" name="interestSubsidyEnabled" type="checkbox" aria-describedby="interest-subsidy-help">
+                    <span>Include the TAKS mortgage interest subsidy</span>
+                  </label>
+                  <p id="interest-subsidy-help" class="field-hint">TAKS subsidises 35% of eligible home loan interest, up to DKK 35,000 per year. <a href="https://www.taks.fo/en/individuals/support-schemes/interest-subsidy" target="_blank" rel="noopener">TAKS eligibility and application</a></p>
+                </div>
+              </div>
+            </details>
             <details id="purchase-costs-section" class="plan-disclosure plan-disclosure-nested">
               <summary>
                 <span class="plan-disclosure-label">Extra purchase costs</span>
@@ -171,7 +204,7 @@
           </div>
         </details>
 
-        <details class="plan-disclosure">
+        <details class="plan-disclosure savings-section">
           <summary>
             <span class="plan-disclosure-label">Savings</span>
             <span class="plan-disclosure-summary">
@@ -180,11 +213,18 @@
             </span>
           </summary>
           <div class="plan-disclosure-content">
-            <div id="existing-savings-rows" class="existing-savings-rows"></div>
+            <p id="contribution-help" class="field-hint">Choose how much of each balance goes toward your down payment.</p>
+            <div id="existing-savings-rows" class="savings-pool-cards"></div>
             <button id="add-savings" class="text-button" type="button">Add savings</button>
-            <div class="input-total field-wide">
-              <label for="initial-savings-total">Existing savings retained</label>
-              <output id="initial-savings-total" for="existingSavingsOne existingSavingsTwo savingsOne savingsTwo">—</output>
+            <div class="savings-totals">
+              <div class="input-total">
+                <span id="down-payment-total-label">Initial down payment</span>
+                <output id="down-payment-total" aria-labelledby="down-payment-total-label">—</output>
+              </div>
+              <div class="input-total">
+                <span id="initial-savings-total-label">Savings retained</span>
+                <output id="initial-savings-total" aria-labelledby="initial-savings-total-label">—</output>
+              </div>
             </div>
           </div>
         </details>
@@ -356,133 +396,23 @@
             <details class="expense-details">
               <summary>
                 <span>Monthly expenses</span>
-                <output id="variable-total" for="groceries transport clothing entertainment teenager">—</output>
+                <output id="variable-total">—</output>
               </summary>
-              <div class="input-grid expense-fields expense-inline-fields">
-                <div class="field money-field">
-                  <span id="groceries-label">Groceries</span>
-                  <div class="money-inputs">
-                    <label class="input-with-unit" for="groceries" data-currency-input="DKK">
-                      <input id="groceries" name="groceries" type="number" min="0" step="any" inputmode="decimal" aria-labelledby="groceries-label groceries-dkk-unit" data-money aria-describedby="groceries-converted">
-                      <span id="groceries-dkk-unit" class="input-unit">DKK</span>
-                    </label>
-                    <label class="input-with-unit" for="groceries-eur" data-currency-input="EUR" hidden>
-                      <input id="groceries-eur" name="groceries-eur" type="number" min="0" step="any" inputmode="decimal" aria-labelledby="groceries-label groceries-eur-unit" aria-describedby="groceries-converted">
-                      <span id="groceries-eur-unit" class="input-unit">EUR</span>
-                    </label>
-                    <output id="groceries-converted" class="converted-amount" data-converted-for="groceries" for="groceries groceries-eur exchangeRate" aria-live="off">—</output>
-                  </div>
-                </div>
-                <div class="field money-field">
-                  <span id="transport-label">Transport</span>
-                  <div class="money-inputs">
-                    <label class="input-with-unit" for="transport" data-currency-input="DKK">
-                      <input id="transport" name="transport" type="number" min="0" step="any" inputmode="decimal" aria-labelledby="transport-label transport-dkk-unit" data-money aria-describedby="transport-converted">
-                      <span id="transport-dkk-unit" class="input-unit">DKK</span>
-                    </label>
-                    <label class="input-with-unit" for="transport-eur" data-currency-input="EUR" hidden>
-                      <input id="transport-eur" name="transport-eur" type="number" min="0" step="any" inputmode="decimal" aria-labelledby="transport-label transport-eur-unit" aria-describedby="transport-converted">
-                      <span id="transport-eur-unit" class="input-unit">EUR</span>
-                    </label>
-                    <output id="transport-converted" class="converted-amount" data-converted-for="transport" for="transport transport-eur exchangeRate" aria-live="off">—</output>
-                  </div>
-                </div>
-                <div class="field money-field">
-                  <span id="clothing-label">Clothing</span>
-                  <div class="money-inputs">
-                    <label class="input-with-unit" for="clothing" data-currency-input="DKK">
-                      <input id="clothing" name="clothing" type="number" min="0" step="any" inputmode="decimal" aria-labelledby="clothing-label clothing-dkk-unit" data-money aria-describedby="clothing-converted">
-                      <span id="clothing-dkk-unit" class="input-unit">DKK</span>
-                    </label>
-                    <label class="input-with-unit" for="clothing-eur" data-currency-input="EUR" hidden>
-                      <input id="clothing-eur" name="clothing-eur" type="number" min="0" step="any" inputmode="decimal" aria-labelledby="clothing-label clothing-eur-unit" aria-describedby="clothing-converted">
-                      <span id="clothing-eur-unit" class="input-unit">EUR</span>
-                    </label>
-                    <output id="clothing-converted" class="converted-amount" data-converted-for="clothing" for="clothing clothing-eur exchangeRate" aria-live="off">—</output>
-                  </div>
-                </div>
-                <div class="field money-field">
-                  <span id="entertainment-label">Entertainment</span>
-                  <div class="money-inputs">
-                    <label class="input-with-unit" for="entertainment" data-currency-input="DKK">
-                      <input id="entertainment" name="entertainment" type="number" min="0" step="any" inputmode="decimal" aria-labelledby="entertainment-label entertainment-dkk-unit" data-money aria-describedby="entertainment-converted">
-                      <span id="entertainment-dkk-unit" class="input-unit">DKK</span>
-                    </label>
-                    <label class="input-with-unit" for="entertainment-eur" data-currency-input="EUR" hidden>
-                      <input id="entertainment-eur" name="entertainment-eur" type="number" min="0" step="any" inputmode="decimal" aria-labelledby="entertainment-label entertainment-eur-unit" aria-describedby="entertainment-converted">
-                      <span id="entertainment-eur-unit" class="input-unit">EUR</span>
-                    </label>
-                    <output id="entertainment-converted" class="converted-amount" data-converted-for="entertainment" for="entertainment entertainment-eur exchangeRate" aria-live="off">—</output>
-                  </div>
-                </div>
-                <div class="field money-field">
-                  <span id="teenager-label">Teenager and activities</span>
-                  <div class="money-inputs">
-                    <label class="input-with-unit" for="teenager" data-currency-input="DKK">
-                      <input id="teenager" name="teenager" type="number" min="0" step="any" inputmode="decimal" aria-labelledby="teenager-label teenager-dkk-unit" data-money aria-describedby="teenager-converted">
-                      <span id="teenager-dkk-unit" class="input-unit">DKK</span>
-                    </label>
-                    <label class="input-with-unit" for="teenager-eur" data-currency-input="EUR" hidden>
-                      <input id="teenager-eur" name="teenager-eur" type="number" min="0" step="any" inputmode="decimal" aria-labelledby="teenager-label teenager-eur-unit" aria-describedby="teenager-converted">
-                      <span id="teenager-eur-unit" class="input-unit">EUR</span>
-                    </label>
-                    <output id="teenager-converted" class="converted-amount" data-converted-for="teenager" for="teenager teenager-eur exchangeRate" aria-live="off">—</output>
-                  </div>
-                </div>
+              <div class="expense-fields living-expense-group">
+                <div id="monthly-expense-rows" class="input-grid expense-inline-fields"></div>
+                <button id="add-monthly-expense" class="text-button" type="button">Add expense</button>
               </div>
             </details>
             <details class="plan-disclosure plan-disclosure-nested">
               <summary>
                 <span class="plan-disclosure-label">Reserves</span>
                 <span class="plan-disclosure-summary">
-                  <span id="plan-reserves-summary">—</span>
+                  <output id="plan-reserves-summary">—</output>
                 </span>
               </summary>
-              <div class="plan-disclosure-content">
-                <div class="input-grid expense-inline-fields">
-                  <div class="field money-field">
-                    <span id="holidaySavings-label">Holiday savings</span>
-                    <div class="money-inputs">
-                      <label class="input-with-unit" for="holidaySavings" data-currency-input="DKK">
-                        <input id="holidaySavings" name="holidaySavings" type="number" min="0" step="any" inputmode="decimal" aria-labelledby="holidaySavings-label holidaySavings-dkk-unit" data-money aria-describedby="holidaySavings-converted">
-                        <span id="holidaySavings-dkk-unit" class="input-unit">DKK</span>
-                      </label>
-                      <label class="input-with-unit" for="holidaySavings-eur" data-currency-input="EUR" hidden>
-                        <input id="holidaySavings-eur" name="holidaySavings-eur" type="number" min="0" step="any" inputmode="decimal" aria-labelledby="holidaySavings-label holidaySavings-eur-unit" aria-describedby="holidaySavings-converted">
-                        <span id="holidaySavings-eur-unit" class="input-unit">EUR</span>
-                      </label>
-                      <output id="holidaySavings-converted" class="converted-amount" data-converted-for="holidaySavings" for="holidaySavings holidaySavings-eur exchangeRate" aria-live="off">—</output>
-                    </div>
-                  </div>
-                  <div class="field money-field">
-                    <span id="maintenanceReserve-label">Maintenance reserve</span>
-                    <div class="money-inputs">
-                      <label class="input-with-unit" for="maintenanceReserve" data-currency-input="DKK">
-                        <input id="maintenanceReserve" name="maintenanceReserve" type="number" min="0" step="any" inputmode="decimal" aria-labelledby="maintenanceReserve-label maintenanceReserve-dkk-unit" data-money aria-describedby="maintenanceReserve-converted">
-                        <span id="maintenanceReserve-dkk-unit" class="input-unit">DKK</span>
-                      </label>
-                      <label class="input-with-unit" for="maintenanceReserve-eur" data-currency-input="EUR" hidden>
-                        <input id="maintenanceReserve-eur" name="maintenanceReserve-eur" type="number" min="0" step="any" inputmode="decimal" aria-labelledby="maintenanceReserve-label maintenanceReserve-eur-unit" aria-describedby="maintenanceReserve-converted">
-                        <span id="maintenanceReserve-eur-unit" class="input-unit">EUR</span>
-                      </label>
-                      <output id="maintenanceReserve-converted" class="converted-amount" data-converted-for="maintenanceReserve" for="maintenanceReserve maintenanceReserve-eur exchangeRate" aria-live="off">—</output>
-                    </div>
-                  </div>
-                  <div class="field money-field">
-                    <span id="unexpected-label">Unexpected expenses</span>
-                    <div class="money-inputs">
-                      <label class="input-with-unit" for="unexpected" data-currency-input="DKK">
-                        <input id="unexpected" name="unexpected" type="number" min="0" step="any" inputmode="decimal" aria-labelledby="unexpected-label unexpected-dkk-unit" data-money aria-describedby="unexpected-converted">
-                        <span id="unexpected-dkk-unit" class="input-unit">DKK</span>
-                      </label>
-                      <label class="input-with-unit" for="unexpected-eur" data-currency-input="EUR" hidden>
-                        <input id="unexpected-eur" name="unexpected-eur" type="number" min="0" step="any" inputmode="decimal" aria-labelledby="unexpected-label unexpected-eur-unit" aria-describedby="unexpected-converted">
-                        <span id="unexpected-eur-unit" class="input-unit">EUR</span>
-                      </label>
-                      <output id="unexpected-converted" class="converted-amount" data-converted-for="unexpected" for="unexpected unexpected-eur exchangeRate" aria-live="off">—</output>
-                    </div>
-                  </div>
-                </div>
+              <div class="plan-disclosure-content living-expense-group">
+                <div id="reserve-rows" class="input-grid expense-inline-fields"></div>
+                <button id="add-reserve" class="text-button" type="button">Add reserve</button>
               </div>
             </details>
           </div>
@@ -493,6 +423,19 @@
     <section id="results-panel" class="dashboard" role="tabpanel" aria-labelledby="tab-results" tabindex="0" hidden>
       <p id="results-error" class="feedback feedback-error" role="alert"></p>
       <section id="summary-stats" class="summary-stats" aria-label="Plan summary"></section>
+
+      <section id="mortgage-interest" class="panel mortgage-interest" aria-labelledby="mortgage-interest-title">
+        <h2 id="mortgage-interest-title">Mortgage interest</h2>
+        <p id="mortgage-interest-period" class="field-hint"></p>
+        <div id="mortgage-interest-totals" class="summary-stats mortgage-interest-totals" role="group" aria-label="Plan interest totals"></div>
+        <p class="field-hint">When enabled, the estimated subsidy is added to projected cash as interest accrues each month. This can bring a cash payoff forward.</p>
+        <h3 id="mortgage-rate-comparison-title">Oil and green rate scenarios</h3>
+        <div class="mortgage-comparison-frame">
+          <table id="mortgage-rate-comparison" aria-labelledby="mortgage-rate-comparison-title"></table>
+        </div>
+        <p id="mortgage-rate-note" class="field-hint"></p>
+        <p class="field-hint">The rate comparison uses the same starting loan and payment plan. Each rate stays fixed. Bank fees, energy bills and equipment costs are outside the comparison.</p>
+      </section>
 
       <div class="budget-grid">
         <section id="budget" class="panel" aria-labelledby="budget-title">
@@ -507,7 +450,8 @@
 
       <section id="mortgage" class="panel" aria-labelledby="mortgage-title">
         <h2 id="mortgage-title">Mortgage payoff</h2>
-        <div id="loan-summary" class="analysis"></div>
+        <div id="loan-summary" class="summary-stats payoff-totals"></div>
+        <p class="field-hint payoff-comparison-help">Both projections keep your monthly and planned extra payments. With cash also uses a year-end payoff when projected cash exceeds the loan balance.</p>
         <figure class="payoff-figure">
           <div class="chart-frame">
             <canvas id="payoff-chart" role="img" aria-label="Projected loan and cash balances, including cash after a year-end payoff" aria-describedby="cash-payoff-note payoff-chart-note"></canvas>
@@ -522,7 +466,7 @@
           <summary>Projection assumptions</summary>
           <p>The first payment month sets the start of the budget and loan. Interest uses the balance at the start of each calendar quarter and accrues across its months. The May overpayment is applied before May interest. If the planned payment falls short of the interest, the unpaid amount is added to the loan balance.</p>
           <p>After December’s income, expenses, interest and regular payment, the projection pays off the remaining loan if cash exceeds the balance. Mortgage payments then stop, and any cash left carries forward.</p>
-          <p>Income and spending stay constant in this projection. The model excludes bank fees, subsidies, inflation and changes in property value. Compare the results with your bank's amortisation schedule.</p>
+          <p>Income and spending stay constant in this projection. The model excludes bank fees, inflation and changes in property value. Compare the results with your bank's amortisation schedule.</p>
         </details>
       </section>
 
@@ -537,7 +481,9 @@
               <label><input type="checkbox" data-column="regular"><span>Regular repayments</span></label>
               <label><input type="checkbox" data-column="extra"><span>Extra repayments</span></label>
               <label><input type="checkbox" data-column="cashPayoff"><span>Paid from cash</span></label>
-              <label><input type="checkbox" data-column="interest"><span>Interest</span></label>
+              <label><input type="checkbox" data-column="interest"><span>Gross interest</span></label>
+              <label><input type="checkbox" data-column="interestSubsidy"><span>Interest subsidy</span></label>
+              <label><input type="checkbox" data-column="netInterest"><span>Net interest</span></label>
               <label><input type="checkbox" data-column="closingBalance" checked><span>Year-end loan</span></label>
               <label><input type="checkbox" data-column="cashChange"><span>Cash kept</span></label>
               <label><input type="checkbox" data-column="closingCash" checked><span>Cash balance</span></label>
@@ -556,7 +502,9 @@
                 <th scope="col" data-column="regular" hidden>Regular repayments</th>
                 <th scope="col" data-column="extra" hidden>Extra repayments</th>
                 <th scope="col" data-column="cashPayoff" hidden>Paid from cash</th>
-                <th scope="col" data-column="interest" hidden>Interest</th>
+                <th scope="col" data-column="interest" hidden>Gross interest</th>
+                <th scope="col" data-column="interestSubsidy" hidden>Interest subsidy</th>
+                <th scope="col" data-column="netInterest" hidden>Net interest</th>
                 <th scope="col" data-column="closingBalance">Year-end loan</th>
                 <th scope="col" data-column="cashChange" hidden>Cash kept</th>
                 <th scope="col" data-column="closingCash">Cash balance</th>
@@ -775,51 +723,52 @@
       </div>
     </section>
   </main>
-  <template id="existing-savings-template">
-    <div class="field money-field existing-savings-row">
-      <span id="existingSavingsOne-label">Existing savings 1</span>
-      <div class="money-inputs">
-        <label class="input-with-unit" for="existingSavingsOne" data-currency-input="DKK">
-          <input id="existingSavingsOne" name="existingSavingsOne" type="number" min="0" step="any" inputmode="decimal" aria-labelledby="existingSavingsOne-label existingSavingsOne-dkk-unit" data-money aria-describedby="existingSavingsOne-converted">
-          <span id="existingSavingsOne-dkk-unit" class="input-unit">DKK</span>
-        </label>
-        <label class="input-with-unit" for="existingSavingsOne-eur" data-currency-input="EUR" hidden>
-          <input id="existingSavingsOne-eur" name="existingSavingsOne-eur" type="number" min="0" step="any" inputmode="decimal" aria-labelledby="existingSavingsOne-label existingSavingsOne-eur-unit" aria-describedby="existingSavingsOne-converted">
-          <span id="existingSavingsOne-eur-unit" class="input-unit">EUR</span>
-        </label>
-        <output id="existingSavingsOne-converted" class="converted-amount" data-converted-for="existingSavingsOne" for="existingSavingsOne existingSavingsOne-eur exchangeRate" aria-live="off">—</output>
+  <template id="savings-pool-template">
+    <section class="savings-pool-card">
+      <div class="savings-pool-heading">
+        <h3></h3>
+        <button class="text-button fixed-expense-remove" type="button" aria-label="Remove savings" data-remove-savings>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+            <path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 10v6m4-6v6"/>
+          </svg>
+        </button>
       </div>
-      <button class="text-button fixed-expense-remove" type="button" aria-label="Remove savings" data-remove-savings>
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
-          <path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 10v6m4-6v6"/>
-        </svg>
-      </button>
-    </div>
-  </template>
-  <template id="savings-contribution-template">
-    <div class="contribution">
-      <div class="field money-field mobile-inline-field">
-        <span id="savingsOne-label">Savings contribution 1</span>
+      <div class="field savings-pool-amount" data-savings-amount="balance">
+        <span data-savings-label>Savings balance</span>
         <div class="money-inputs">
-          <label class="input-with-unit" for="savingsOne" data-currency-input="DKK">
-            <input id="savingsOne" name="savingsOne" type="number" min="0" step="any" inputmode="decimal" aria-labelledby="savingsOne-label savingsOne-dkk-unit" data-money aria-describedby="savingsOne-converted">
-            <span id="savingsOne-dkk-unit" class="input-unit">DKK</span>
+          <label class="input-with-unit" data-currency-input="DKK">
+            <input type="number" min="0" step="any" inputmode="decimal" data-money>
+            <span class="input-unit">DKK</span>
           </label>
-          <label class="input-with-unit" for="savingsOne-eur" data-currency-input="EUR" hidden>
-            <input id="savingsOne-eur" name="savingsOne-eur" type="number" min="0" step="any" inputmode="decimal" aria-labelledby="savingsOne-label savingsOne-eur-unit" aria-describedby="savingsOne-converted">
-            <span id="savingsOne-eur-unit" class="input-unit">EUR</span>
+          <label class="input-with-unit" data-currency-input="EUR" hidden>
+            <input type="number" min="0" step="any" inputmode="decimal">
+            <span class="input-unit">EUR</span>
           </label>
-          <output id="savingsOne-converted" class="converted-amount" data-converted-for="savingsOne" for="savingsOne savingsOne-eur exchangeRate" aria-live="off">—</output>
+          <output class="converted-amount" aria-live="off">—</output>
+        </div>
+      </div>
+      <div class="field savings-pool-amount" data-savings-amount="contribution">
+        <span data-savings-label>For down payment</span>
+        <div class="money-inputs">
+          <label class="input-with-unit" data-currency-input="DKK">
+            <input type="number" min="0" step="any" inputmode="decimal" data-money>
+            <span class="input-unit">DKK</span>
+          </label>
+          <label class="input-with-unit" data-currency-input="EUR" hidden>
+            <input type="number" min="0" step="any" inputmode="decimal">
+            <span class="input-unit">EUR</span>
+          </label>
+          <output class="converted-amount" aria-live="off">—</output>
         </div>
       </div>
       <div class="contribution-slider">
         <div class="contribution-slider-label">
-          <label for="savingsOne-share">Share of savings 1</label>
-          <output id="savingsOne-percent" for="savingsOne-share" aria-live="off">0%</output>
+          <label>Share for down payment</label>
+          <output aria-live="off">0%</output>
         </div>
-        <input type="range" id="savingsOne-share" name="savingsOne-share" min="0" max="100" step=".1" value="0" aria-describedby="contribution-help">
+        <input type="range" min="0" max="100" step=".1" value="0" aria-describedby="contribution-help">
       </div>
-    </div>
+    </section>
   </template>
   <template id="plan-income-template">
     <div class="field money-field income-row">
@@ -874,19 +823,39 @@
       <button class="text-button" type="button" data-cost-remove>Remove</button>
     </div>
   </template>
-  <template id="living-expense-period-template">
-    <label class="field living-expense-period">
-      <span class="visually-hidden" data-living-expense-period-label>Frequency</span>
-      <span class="select-wrap">
-        <select>
-          <option value="monthly">Monthly</option>
-          <option value="quarterly">Quarterly</option>
-          <option value="half-yearly">Half-yearly</option>
-          <option value="yearly">Yearly</option>
-        </select>
-      </span>
-    </label>
-    <output class="field-hint living-expense-monthly" aria-live="off" hidden></output>
+  <template id="living-expense-template">
+    <div class="field money-field" data-living-expense>
+      <span class="visually-hidden" data-living-expense-label></span>
+      <input class="living-expense-name" type="text" data-living-expense-name>
+      <div class="money-inputs">
+        <label class="input-with-unit" data-currency-input="DKK">
+          <input type="number" min="0" step="any" inputmode="decimal" data-money>
+          <span class="input-unit">DKK</span>
+        </label>
+        <label class="input-with-unit" data-currency-input="EUR" hidden>
+          <input type="number" min="0" step="any" inputmode="decimal">
+          <span class="input-unit">EUR</span>
+        </label>
+        <output class="converted-amount" aria-live="off">—</output>
+      </div>
+      <label class="field living-expense-period">
+        <span class="visually-hidden" data-living-expense-period-label>Frequency</span>
+        <span class="select-wrap">
+          <select data-living-expense-period>
+            <option value="monthly">Monthly</option>
+            <option value="quarterly">Quarterly</option>
+            <option value="half-yearly">Half-yearly</option>
+            <option value="yearly">Yearly</option>
+          </select>
+        </span>
+      </label>
+      <button class="text-button fixed-expense-remove" type="button" data-remove-living-expense>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+          <path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 10v6m4-6v6"/>
+        </svg>
+      </button>
+      <output class="field-hint living-expense-monthly" aria-live="off" hidden></output>
+    </div>
   </template>
   <template id="fixed-bill-template">
     <fieldset class="fixed-bill">
@@ -934,13 +903,17 @@
             <path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 10v6m4-6v6"/>
           </svg>
         </button>
-        <button class="text-button" type="button" data-add-vehicle-payment hidden>Add payment</button>
         <div data-vehicle-bill="fee"></div>
-        <button class="text-button fixed-expense-remove" type="button" aria-label="Remove vehicle" data-remove-vehicle hidden>
+        <button class="text-button fixed-expense-remove" type="button" aria-label="Remove vehicle fee" data-remove-vehicle-fee hidden>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
             <path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 10v6m4-6v6"/>
           </svg>
         </button>
+        <div class="fixed-expense-actions vehicle-actions">
+          <button class="text-button" type="button" data-add-vehicle-payment hidden>Add payment</button>
+          <button class="text-button" type="button" data-add-vehicle-fee hidden>Add fee</button>
+          <button class="text-button" type="button" data-remove-vehicle hidden>Remove vehicle</button>
+        </div>
       </div>
     </fieldset>
   </template>

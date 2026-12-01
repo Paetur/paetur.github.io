@@ -2,8 +2,8 @@ import { calculateBudget, projectLoan } from './loan.js';
 import { createIncomeCalculator, parseIncomeCalculatorSnapshot } from './income-panel.js';
 import { createPurchaseCostsEditor, defaultPurchaseCosts, normalizePurchaseCosts, purchaseCostsTotal } from './purchase-costs.js';
 import {
-  fixedExpenseTotals, legacyFixedSnapshot, newHomeBill, newInsurancePolicy, newSubscription, newVehicle, newVehiclePayment,
-  livingExpenseKeys, monthlyLivingExpenseAmounts, normalizeFixedExpenses, normalizeLivingExpenseNames, normalizeLivingExpensePeriods,
+  fixedExpenseTotals, legacyFixedSnapshot, newHomeBill, newInsurancePolicy, newSubscription, newVehicle, newVehiclePayment, newVehicleFee,
+  legacyLivingExpenseGroups, monthlyLivingExpenseTotals, normalizeFixedExpenses, normalizeLivingExpenses,
 } from './fixed-expenses.js';
 
 const $ = id => document.getElementById(id);
@@ -20,11 +20,40 @@ const legacySavings = [
 const incomePeriods = ['monthly', 'yearly'];
 const planOptions = ['annualRate', 'exchangeRate', 'startMonth'];
 const legacyPlanFields = [...legacyMoneyFields, 'initialSavings', ...planOptions, 'incomeOnePeriod', 'incomeTwoPeriod'];
-const legacyDynamicFields = new Set([...legacyIncomeKeys, ...legacySavings.flatMap(Object.values)]);
+const legacyDynamicFields = new Set([
+  ...legacyIncomeKeys, ...legacySavings.flatMap(Object.values), ...Object.values(legacyLivingExpenseGroups).flatMap(Object.keys),
+]);
 const moneyFields = legacyMoneyFields.filter(key => key !== 'staticExpenses' && !legacyDynamicFields.has(key));
 const planFields = [...moneyFields, ...planOptions];
-const numericFields = new Set([...moneyFields, 'annualRate', 'exchangeRate']);
+const comparisonRateFields = ['oilMortgageRate', 'greenMortgageRate'];
+const mortgageDefaults = {
+  oilMortgageRate: 4.65,
+  greenMortgageRate: 4.45,
+  interestSubsidyEnabled: false,
+  mortgageBank: '',
+  greenMortgage: false,
+};
+const mortgageBankPresets = new Map([
+  ['betri', {
+    name: 'Betri Banki', rates: [4.65, 4.45], effective: '1 November 2026',
+    source: 'https://www.betri.fo/banki/snarvegir/rentur',
+  }],
+  ['foroya', {
+    name: 'Føroya Banki', rates: [4.65, 4.45], effective: '27 November 2026',
+    source: 'https://www.bankin.fo/-/media/banknordik/files/priser-og-vilkaar/fo/rentuyvirlit/rentuyvirlit_fo.pdf#page=7',
+  }],
+  ['nordoya', {
+    name: 'Norðoya Sparikassi', rates: [4.65, 4.45], effective: '3 November 2026',
+    source: 'https://www.ns.fo/fo/privat/um-okkum/rentuyvirlit',
+  }],
+  ['suduroyar', {
+    name: 'Suðuroyar Sparikassi', rates: [5, 4.6], effective: '26 October 2026',
+    source: 'https://netbanki.ss.fo/-/media/suduroyarsparikassi/rentutalvur/rentutalva-ssfo-pr-26-oktober-2026.pdf?rev=28ae0cf96add4958a3c10f58304c3917#page=2',
+  }],
+]);
+const numericFields = new Set([...moneyFields, ...comparisonRateFields, 'annualRate', 'exchangeRate']);
 const positiveFields = new Set(['purchasePrice', 'exchangeRate']);
+const planSchemaVersion = 12;
 const storageKey = 'local-loan-calculator.v1';
 const themeStorageKey = 'local-loan-calculator.theme';
 const mobileCurrencyKey = 'local-loan-calculator.mobile-currency';
@@ -35,19 +64,29 @@ const systemDarkMedia = matchMedia('(prefers-color-scheme: dark)');
 const legacyProjectionColumnsKey = 'local-loan-calculator.projection-columns';
 const projectionColumnsKey = legacyProjectionColumnsKey + '.v2';
 const appearanceModes = ['system', 'light', 'dark'];
-const resultsSections = new Set(['#budget', '#annual', '#mortgage', '#projection']);
+const resultsSections = new Set(['#budget', '#annual', '#mortgage', '#mortgage-interest', '#projection']);
 const monthNames = new Intl.DateTimeFormat('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' });
 const percentages = new Intl.NumberFormat('en-GB', { maximumFractionDigits: 4 });
+const mortgageRates = new Intl.NumberFormat('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 4 });
 const equityPercent = new Intl.NumberFormat('en-GB', { maximumFractionDigits: 2 });
-const inputFields = new Map(planFields.filter(key => !moneyFields.includes(key)).map(key => [key, $(key)]));
+const inputFields = new Map([...planOptions, ...comparisonRateFields].map(key => [key, $(key)]));
+const subsidyToggle = $('interestSubsidyEnabled');
+const mortgageBank = $('mortgageBank');
+const greenMortgage = $('greenMortgage');
+const bankRate = $('mortgage-bank-rate');
+const rateSource = $('mortgage-rate-source');
 const moneyInputs = new Map(moneyFields.map(key => [key, { DKK: $(key), EUR: $(key + '-eur') }]));
 const conversions = new Map(moneyFields.map(key => [key, document.querySelector('[data-converted-for="' + key + '"]')]));
-const livingExpenseControls = new Map(livingExpenseKeys.map(mountLivingExpenseControls));
+const livingExpenseControls = new Map();
+const livingExpenseGroups = [
+  {key: 'monthlyExpenses', list: $('monthly-expense-rows'), add: $('add-monthly-expense'), total: $('variable-total'), name: 'Expense'},
+  {key: 'reserves', list: $('reserve-rows'), add: $('add-reserve'), total: $('plan-reserves-summary'), name: 'Reserve'},
+];
 const incomeRows = new Map();
 const savingsRows = new Map();
 const savingsAmounts = new Map();
-const existingSavingsRows = $('existing-savings-rows');
-const contributionRows = $('savings-contribution-rows');
+const savingsCards = $('existing-savings-rows');
+const savingsPoolTemplate = $('savings-pool-template');
 const addSavings = $('add-savings');
 let savingsSerial = 0;
 const planIncomeRows = $('plan-income-rows');
@@ -101,11 +140,12 @@ function example() {
       {...newSubscription('DKK', 'Other fixed expenses'), amount: 4200}],
     homeBills: [newHomeBill('DKK', 'Electricity'), newHomeBill('DKK', 'Heating')],
     insurancePolicies: [newInsurancePolicy()], vehicles: [newVehicle()],
-    groceries: 5200, transport: 2100, clothing: 700,
-    entertainment: 850, teenager: 600, holidaySavings: 1000, maintenanceReserve: 1700,
-    unexpected: 750, annualExtra: 25000, exchangeRate: 7.46,
-    expensePeriods: normalizeLivingExpensePeriods(),
-    expenseNames: normalizeLivingExpenseNames(),
+    ...normalizeLivingExpenses({
+      groceries: 5200, transport: 2100, clothing: 700, entertainment: 850, teenager: 600,
+      holidaySavings: 1000, maintenanceReserve: 1700, unexpected: 750,
+    }, 1),
+    annualExtra: 25000, exchangeRate: 7.46,
+    ...mortgageDefaults,
     purchaseCosts: defaultPurchaseCosts(),
     startMonth: String(new Date().getFullYear() + 1) + '-01',
   };
@@ -114,6 +154,7 @@ function example() {
 function validField(key, value) {
   if (key === 'startMonth') return typeof value === 'string' && /^(19|20|21)\d{2}-(0[1-9]|1[0-2])$/.test(value);
   if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) return false;
+  if (comparisonRateFields.includes(key)) return value <= 30;
   if (positiveFields.has(key)) return value > 0;
   return true;
 }
@@ -157,20 +198,29 @@ function cleanSavingsPools(input, schemaVersion) {
   return pools.map(({balance, contribution}) => ({balance: roundMoney(balance), contribution: roundMoney(contribution)}));
 }
 
+function cleanMortgageOptions(input, schemaVersion) {
+  const options = Object.fromEntries(Object.entries(mortgageDefaults).map(([key, defaultValue]) => [
+    key, schemaVersion >= 12 || Object.hasOwn(input, key) ? input[key] : defaultValue,
+  ]));
+  const {mortgageBank: bank, greenMortgage: usesGreen, interestSubsidyEnabled} = options;
+  if ((bank !== '' && !mortgageBankPresets.has(bank)) ||
+      typeof usesGreen !== 'boolean' || typeof interestSubsidyEnabled !== 'boolean' ||
+      !comparisonRateFields.every(key => validField(key, options[key]))) return null;
+  return options;
+}
+
 function cleanPlan(input, schemaVersion = null) {
   if (!input || typeof input !== 'object') return null;
   const fixedExpenses = normalizeFixedExpenses(input, schemaVersion);
   const purchaseCosts = normalizePurchaseCosts(input.purchaseCosts);
   const incomes = cleanIncomes(input, schemaVersion);
   const savingsPools = cleanSavingsPools(input, schemaVersion);
-  const expensePeriods = normalizeLivingExpensePeriods(input.expensePeriods);
-  const expenseNames = normalizeLivingExpenseNames(input.expenseNames);
-  if (!fixedExpenses || !purchaseCosts || !incomes || !savingsPools || !expensePeriods || !expenseNames) return null;
-  if (schemaVersion >= 9 && !livingExpenseKeys.every(key => Object.hasOwn(input.expensePeriods ?? {}, key))) return null;
-  if (schemaVersion >= 10 && !livingExpenseKeys.every(key => Object.hasOwn(input.expenseNames ?? {}, key))) return null;
+  const livingExpenses = normalizeLivingExpenses(input, schemaVersion);
+  const mortgageOptions = cleanMortgageOptions(input, schemaVersion);
+  if (!fixedExpenses || !purchaseCosts || !incomes || !savingsPools || !livingExpenses || !mortgageOptions) return null;
   if (!planFields.every(key => validField(key, input[key]))) return null;
   const cleaned = Object.fromEntries(planFields.map(key => [key, input[key]]));
-  return {...cleaned, ...fixedExpenses, purchaseCosts, incomes, savingsPools, expensePeriods, expenseNames};
+  return {...cleaned, ...fixedExpenses, ...livingExpenses, ...mortgageOptions, purchaseCosts, incomes, savingsPools};
 }
 
 function restore() {
@@ -326,7 +376,8 @@ function updateMoneyField(key, source) {
   const income = incomeRows.get(key);
   const scale = income?.period === 'monthly' ? 12 : 1;
   const savings = savingsAmounts.get(key);
-  const amount = (income?.annualAmount ?? (savings ? savings.pool[savings.property] : plan[key])) / scale;
+  const expense = livingExpenseControls.get(key)?.expense;
+  const amount = (income?.annualAmount ?? expense?.amount ?? (savings ? savings.pool[savings.property] : plan[key])) / scale;
   for (const [unit, input] of Object.entries(moneyInputs.get(key))) {
     if (input === source) continue;
     const value = displayedValue(amount, unit);
@@ -372,6 +423,9 @@ function syncCurrency() {
 }
 
 function syncInputs() {
+  subsidyToggle.checked = plan.interestSubsidyEnabled;
+  mortgageBank.value = plan.mortgageBank;
+  greenMortgage.checked = plan.greenMortgage;
   for (const [key, input] of inputFields) {
     input.value = plan[key];
     input.removeAttribute('aria-invalid');
@@ -382,44 +436,88 @@ function syncInputs() {
       clearedMoneyInputs.delete(input);
     }
   }
-  for (const [key, control] of livingExpenseControls) {
-    control.period.value = plan.expensePeriods[key];
-    control.name.value = plan.expenseNames[key];
-    updateLivingExpenseLabel(control);
-  }
   syncCurrency();
 }
 
-function mountLivingExpenseControls(key) {
-  const label = $(key + '-label');
-  const fragment = $('living-expense-period-template').content.cloneNode(true);
-  const period = fragment.querySelector('select');
-  const monthly = fragment.querySelector('output');
-  const periodLabel = fragment.querySelector('[data-living-expense-period-label]');
-  const defaultLabel = label.textContent.trim();
-  const name = document.createElement('input');
-  name.type = 'text';
+function mountLivingExpense(group, expense) {
+  const serial = ++group.serial;
+  const legacy = legacyLivingExpenseGroups[group.key];
+  const key = Object.keys(legacy)[serial - 1] ?? group.key + serial;
+  const row = $('living-expense-template').content.firstElementChild.cloneNode(true);
+  const label = row.querySelector('[data-living-expense-label]');
+  const period = row.querySelector('[data-living-expense-period]');
+  const monthly = row.querySelector('.living-expense-monthly');
+  const periodLabel = row.querySelector('[data-living-expense-period-label]');
+  const name = row.querySelector('[data-living-expense-name]');
+  const remove = row.querySelector('[data-remove-living-expense]');
+  const placeholder = group.name + ' name';
   name.id = key + 'Name';
   name.name = name.id;
-  name.className = 'living-expense-name';
   name.dataset.livingExpenseName = key;
-  name.setAttribute('aria-label', defaultLabel + ' item name');
-  name.placeholder = defaultLabel;
-  label.classList.add('visually-hidden');
-  label.after(name);
+  name.placeholder = placeholder;
+  name.value = expense.label;
   period.id = key + 'Period';
   period.name = period.id;
   period.dataset.livingExpensePeriod = key;
+  period.value = expense.period;
+  periodLabel.closest('label').htmlFor = period.id;
   monthly.id = key + 'Monthly';
   monthly.setAttribute('for', [key, key + '-eur', period.id, 'exchangeRate'].join(' '));
-  label.parentElement.append(fragment);
-  return [key, {period, monthly, name, label, periodLabel, defaultLabel}];
+
+  function updateLabel() {
+    const title = expense.label.trim() || group.name.toLowerCase();
+    label.textContent = title;
+    name.title = expense.label.trim() || placeholder;
+    name.setAttribute('aria-label', expense.label.trim() ? title + ' item name' : placeholder);
+    periodLabel.textContent = title + ' frequency';
+    remove.title = 'Remove ' + title;
+    remove.setAttribute('aria-label', remove.title);
+  }
+
+  name.addEventListener('input', () => {
+    expense.label = name.value;
+    updateLabel();
+    examplePlan = false;
+    render();
+  });
+  period.addEventListener('change', () => {
+    expense.period = period.value;
+    examplePlan = false;
+    render();
+  });
+  remove.addEventListener('click', () => {
+    const nextFocus = (row.nextElementSibling ?? row.previousElementSibling)?.querySelector('.living-expense-name');
+    const entries = plan[group.key];
+    entries.splice(entries.indexOf(expense), 1);
+    livingExpenseControls.delete(key);
+    removeMoneyInputs(key);
+    row.remove();
+    updateLivingExpenseTotalInputs(group);
+    examplePlan = false;
+    render();
+    (nextFocus ?? group.add).focus();
+  });
+  updateLabel();
+  mountRowMoneyInputs(row, key, label);
+  livingExpenseControls.set(key, {expense, monthly});
+  group.list.append(row);
+  return name;
 }
 
-function updateLivingExpenseLabel({name, label, periodLabel, defaultLabel}) {
-  label.textContent = name.value.trim() || defaultLabel;
-  name.title = label.textContent;
-  periodLabel.textContent = label.textContent + ' frequency';
+function updateLivingExpenseTotalInputs(group) {
+  group.total.setAttribute('for', [...group.list.querySelectorAll('input[type="number"], select')]
+    .map(({id}) => id).join(' '));
+}
+
+function syncLivingExpenseInputs() {
+  for (const key of livingExpenseControls.keys()) removeMoneyInputs(key);
+  livingExpenseControls.clear();
+  for (const group of livingExpenseGroups) {
+    group.serial = 0;
+    group.list.replaceChildren();
+    plan[group.key].forEach(expense => mountLivingExpense(group, expense));
+    updateLivingExpenseTotalInputs(group);
+  }
 }
 
 function bindMoneyInputs(key, pair) {
@@ -451,16 +549,13 @@ function updateIncomeRows() {
   incomeTotal.setAttribute('for', [...incomeRows.keys()].flatMap(key => [key, key + '-eur', key + 'Period']).join(' '));
 }
 
-function mountIncome(income) {
-  const key = income.id;
-  const row = planIncomeTemplate.content.firstElementChild.cloneNode(true);
-  const label = row.querySelector('[data-plan-income-label]');
+function mountRowMoneyInputs(row, key, label) {
   label.id = key + '-label';
   const pair = {};
   for (const unit of currencyUnits) {
     const wrapper = row.querySelector('[data-currency-input="' + unit + '"]');
-    const input = wrapper.querySelector('[data-plan-income-amount]');
-    const unitLabel = wrapper.querySelector('[data-plan-income-unit]');
+    const input = wrapper.querySelector('input');
+    const unitLabel = wrapper.querySelector('.input-unit');
     input.id = unit === 'DKK' ? key : key + '-eur';
     input.name = input.id;
     unitLabel.id = key + '-' + unit.toLowerCase() + '-unit';
@@ -468,9 +563,18 @@ function mountIncome(income) {
     wrapper.htmlFor = input.id;
     pair[unit] = input;
   }
-  const converted = row.querySelector('[data-plan-income-converted]');
+  const converted = row.querySelector('.converted-amount');
   converted.id = key + '-converted';
   converted.setAttribute('for', pair.DKK.id + ' ' + pair.EUR.id + ' exchangeRate');
+  moneyInputs.set(key, pair);
+  conversions.set(key, converted);
+  bindMoneyInputs(key, pair);
+}
+
+function mountIncome(income) {
+  const key = income.id;
+  const row = planIncomeTemplate.content.firstElementChild.cloneNode(true);
+  mountRowMoneyInputs(row, key, row.querySelector('[data-plan-income-label]'));
   const period = row.querySelector('[data-plan-income-period]');
   period.id = key + 'Period';
   period.name = period.id;
@@ -485,9 +589,6 @@ function mountIncome(income) {
   });
 
   incomeRows.set(key, income);
-  moneyInputs.set(key, pair);
-  conversions.set(key, converted);
-  bindMoneyInputs(key, pair);
   row.querySelector('[data-remove-plan-income]').addEventListener('click', () => removePlanIncome(key));
   planIncomeRows.append(row);
 }
@@ -529,32 +630,27 @@ function removePlanIncome(key, fromTax = false) {
   if (!fromTax) (moneyInputs.get(next)?.[primaryCurrency()] ?? $('add-plan-income')).focus();
 }
 
-function mountSavingsAmount(template, prefix, key, pool, property, contributionKey) {
-  const row = $(template).content.firstElementChild.cloneNode(true);
-  for (const attribute of ['id', 'name', 'for', 'aria-labelledby', 'aria-describedby', 'data-converted-for']) {
-    for (const element of row.querySelectorAll('[' + attribute + ']')) {
-      element.setAttribute(attribute, element.getAttribute(attribute).replaceAll(prefix, key));
-    }
-  }
-  const pair = Object.fromEntries(currencyUnits.map(unit => [unit,
-    row.querySelector('[data-currency-input="' + unit + '"] input'),
-  ]));
-  savingsAmounts.set(key, {pool, property, contributionKey});
-  moneyInputs.set(key, pair);
-  conversions.set(key, row.querySelector('[data-converted-for]'));
-  bindMoneyInputs(key, pair);
-  return row;
-}
-
 function mountSavings(pool) {
   const serial = ++savingsSerial;
   const {balance, contribution: contributionKey} = legacySavings[serial - 1] ??
     {balance: 'existingSavings' + serial, contribution: 'savings' + serial};
-  const row = mountSavingsAmount('existing-savings-template', 'existingSavingsOne', balance, pool, 'balance', contributionKey);
-  const contribution = mountSavingsAmount('savings-contribution-template', 'savingsOne', contributionKey, pool, 'contribution', contributionKey);
-  const slider = contribution.querySelector('input[type="range"]');
-  const percent = contribution.querySelector('.contribution-slider output');
-  const remove = row.querySelector('[data-remove-savings]');
+  const card = savingsPoolTemplate.content.firstElementChild.cloneNode(true);
+  const title = card.querySelector('h3');
+  title.id = balance + '-title';
+  card.setAttribute('aria-labelledby', title.id);
+  for (const [property, key] of [['balance', balance], ['contribution', contributionKey]]) {
+    const row = card.querySelector('[data-savings-amount="' + property + '"]');
+    mountRowMoneyInputs(row, key, row.querySelector('[data-savings-label]'));
+    savingsAmounts.set(key, {pool, property, contributionKey});
+  }
+  const slider = card.querySelector('input[type="range"]');
+  const percent = card.querySelector('.contribution-slider output');
+  const remove = card.querySelector('[data-remove-savings]');
+  slider.id = contributionKey + '-share';
+  slider.name = slider.id;
+  card.querySelector('.contribution-slider-label label').htmlFor = slider.id;
+  percent.id = contributionKey + '-percent';
+  percent.setAttribute('for', slider.id);
   slider.addEventListener('input', () => {
     setMoneyAmount(contributionKey, roundMoney(pool.balance * slider.valueAsNumber / 100));
     examplePlan = false;
@@ -568,17 +664,15 @@ function mountSavings(pool) {
       removeMoneyInputs(key);
     }
     savingsRows.delete(pool);
-    row.remove();
-    contribution.remove();
+    card.remove();
     updateSavingsRows();
     examplePlan = false;
     render();
     const next = plan.savingsPools[index] ?? plan.savingsPools[index - 1];
     (moneyInputs.get(savingsRows.get(next)?.balance)?.[primaryCurrency()] ?? addSavings).focus();
   });
-  existingSavingsRows.append(row);
-  contributionRows.append(contribution);
-  savingsRows.set(pool, {balance, contributionKey, row, contribution, slider, percent, remove});
+  savingsCards.append(card);
+  savingsRows.set(pool, {balance, contributionKey, title, slider, percent, remove});
   return balance;
 }
 
@@ -586,11 +680,9 @@ function updateSavingsRows() {
   const balanceKeys = [];
   const contributionKeys = [];
   plan.savingsPools.forEach((pool, index) => {
-    const {balance, contributionKey, row, contribution, slider, remove} = savingsRows.get(pool);
+    const {balance, contributionKey, title, slider, remove} = savingsRows.get(pool);
     const number = index + 1;
-    row.querySelector('[id$="-label"]').textContent = 'Existing savings ' + number;
-    contribution.querySelector('[id$="-label"]').textContent = 'Savings contribution ' + number;
-    contribution.querySelector('label[for="' + slider.id + '"]').textContent = 'Share of savings ' + number;
+    title.textContent = 'Savings ' + number;
     remove.title = 'Remove savings ' + number;
     remove.setAttribute('aria-label', remove.title);
     balanceKeys.push(balance, balance + '-eur');
@@ -605,8 +697,7 @@ function syncSavingsInputs() {
   for (const key of savingsAmounts.keys()) removeMoneyInputs(key);
   savingsAmounts.clear();
   savingsRows.clear();
-  existingSavingsRows.replaceChildren();
-  contributionRows.replaceChildren();
+  savingsCards.replaceChildren();
   savingsSerial = 0;
   plan.savingsPools.forEach(mountSavings);
   updateSavingsRows();
@@ -685,40 +776,46 @@ function mountFixedBill(slot, key, title, bill) {
 function mountVehicleBills(row, vehicle, number) {
   const paymentKey = number === 1 ? 'fixedVehiclePayments' : 'vehicle' + number + 'Payment';
   const feeKey = number === 1 ? 'semiannualVehicleFee' : 'vehicle' + number + 'Fee';
-  const paymentSlot = row.querySelector('[data-vehicle-bill="payment"]');
-  const removePayment = row.querySelector('[data-remove-vehicle-payment]');
-  const addPayment = row.querySelector('[data-add-vehicle-payment]');
-  const feeFocus = mountVehicleBill(row.querySelector('[data-vehicle-bill="fee"]'), feeKey, vehicle.fee, 'Vehicle fee');
+  const payment = mountVehicleCharge(row, vehicle, 'payment', paymentKey, 'Vehicle payments', newVehiclePayment);
+  const fee = mountVehicleCharge(row, vehicle, 'fee', feeKey, 'Vehicle fee', newVehicleFee);
+  return payment ?? fee ?? row.querySelector('[data-add-vehicle-payment]');
+}
 
-  function showPayment() {
-    paymentSlot.hidden = !vehicle.payment;
-    addPayment.hidden = Boolean(vehicle.payment);
-    if (!vehicle.payment) {
-      paymentSlot.replaceChildren();
-      return feeFocus;
+function mountVehicleCharge(row, vehicle, part, key, defaultName, create) {
+  const slot = row.querySelector('[data-vehicle-bill="' + part + '"]');
+  const remove = row.querySelector('[data-remove-vehicle-' + part + ']');
+  const add = row.querySelector('[data-add-vehicle-' + part + ']');
+
+  function showCharge() {
+    const bill = vehicle[part];
+    slot.hidden = !bill;
+    add.hidden = Boolean(bill);
+    if (!bill) {
+      slot.replaceChildren();
+      return null;
     }
-    const focus = mountVehicleBill(paymentSlot, paymentKey, vehicle.payment, 'Vehicle payments');
-    paymentSlot.querySelector('.fixed-bill-controls').append(removePayment);
-    removePayment.hidden = false;
+    const focus = mountVehicleBill(slot, key, bill, defaultName);
+    slot.querySelector('.fixed-bill-controls').append(remove);
+    remove.hidden = false;
     return focus;
   }
 
-  removePayment.addEventListener('click', () => {
-    forgetFixedBill(vehicle.payment);
-    vehicle.payment = null;
-    showPayment();
+  remove.addEventListener('click', () => {
+    forgetFixedBill(vehicle[part]);
+    vehicle[part] = null;
+    showCharge();
     examplePlan = false;
     render();
-    addPayment.focus();
+    add.focus();
   });
-  addPayment.addEventListener('click', () => {
-    vehicle.payment = newVehiclePayment(primaryCurrency());
-    const focus = showPayment();
+  add.addEventListener('click', () => {
+    vehicle[part] = create(primaryCurrency());
+    const focus = showCharge();
     examplePlan = false;
     render();
     focus.focus();
   });
-  return showPayment();
+  return showCharge();
 }
 
 function mountVehicleBill(slot, key, bill, defaultName) {
@@ -797,10 +894,11 @@ function mountFixedEntry(group, entry) {
   if (group.key === 'subscriptions') remove.dataset.removeSubscription = '';
   remove.dataset.removeEntry = '';
   remove.hidden = false;
-  const slot = row.querySelector(vehicle ? '[data-vehicle-bill="fee"]' : '[data-named-bill-slot]');
-  const controls = slot.querySelector('.fixed-bill-controls');
-  if (!vehicle) controls.prepend(row.querySelector('[data-named-bill-name-label]').closest('label'));
-  controls.append(remove);
+  if (!vehicle) {
+    const controls = row.querySelector('[data-named-bill-slot] .fixed-bill-controls');
+    controls.prepend(row.querySelector('[data-named-bill-name-label]').closest('label'));
+    controls.append(remove);
+  }
   remove.addEventListener('click', () => {
     const entries = plan[group.key];
     entries.splice(entries.indexOf(entry), 1);
@@ -837,12 +935,12 @@ function renderFixedExpenses(totals) {
   plan.insurancePolicies.forEach((bill, index) => show(bill, totals.insurancePolicies[index]));
   plan.vehicles.forEach(({payment, fee}, index) => {
     if (payment) show(payment, totals.vehicles[index].payment);
-    show(fee, totals.vehicles[index].fee);
+    if (fee) show(fee, totals.vehicles[index].fee);
   });
   const groupAmounts = [
     ['home-utilities-monthly-total', totals.homeBills],
     ['insurance-monthly-total', totals.insurancePolicies],
-    ['transport-monthly-total', totals.vehicles.flatMap(({payment, fee}) => [payment ?? 0, fee])],
+    ['transport-monthly-total', totals.vehicles.flatMap(({payment, fee}) => [payment ?? 0, fee ?? 0])],
     ['subscriptions-monthly-total', totals.subscriptions],
   ];
   for (const [id, amounts] of groupAmounts) {
@@ -863,6 +961,21 @@ function termLabel(months) {
   const years = Math.floor(months / 12);
   const remaining = months % 12;
   return [years ? years + (years === 1 ? ' year' : ' years') : '', remaining ? remaining + (remaining === 1 ? ' month' : ' months') : ''].filter(Boolean).join(' ');
+}
+
+function projectedPayoffDate(projection, loan) {
+  if (!loan) return 'No loan';
+  if (projection.payoff) return dateLabel(projection.payoff);
+  return projection.limited ? 'Balance limit reached' : 'Beyond 60 years';
+}
+
+function projectedPayoffDetail(projection, loan) {
+  if (!loan) return 'Purchase fully covered';
+  if (projection.payoff) {
+    const method = projection.cashPayoff ? 'Cash payoff after ' : 'Scheduled payoff after ';
+    return method + termLabel(projection.payoff.months);
+  }
+  return projection.limited ? 'Projection stops at the balance limit' : 'Loan open after 60 years';
 }
 
 function renderBudget(finance, budget) {
@@ -900,7 +1013,10 @@ function renderAnnual(finance, budget, projection) {
     ['Regular annual savings excl. holiday pay', budget.annualSalary - budget.expenses * 12],
     ['Available before extra repayment', budget.annualSurplus],
     ['Planned extra repayment', annualExtra],
-    ['Typical annual cash retained', budget.annualRetained, true],
+    [finance.interestSubsidyEnabled ? 'Typical annual cash retained before subsidy' : 'Typical annual cash retained', budget.annualRetained, true],
+    ['Gross interest in ' + firstYear.year, firstYear.interest],
+    ['TAKS subsidy in ' + firstYear.year, firstYear.interestSubsidy],
+    ['Net interest in ' + firstYear.year, firstYear.netInterest, true],
     ['Projected cash change in ' + firstYear.year, firstYear.cashChange],
   ]);
 }
@@ -943,13 +1059,13 @@ function renderProjectionRows() {
 
 function renderProjection({projection, scheduled, baseline}, loan, openingCash) {
   const {payoff, cashPayoff} = projection;
-  const estimatedDate = payoff ? dateLabel(payoff) : loan === 0 ? 'No loan' : 'Beyond projection';
-  const payoffMethod = cashPayoff ? 'Projected payoff from cash after ' : 'Projected payoff after ';
-  const payoffLabel = payoff ? payoffMethod + termLabel(payoff.months) : loan === 0 ? 'Purchase fully covered' : 'Loan open after 60 years';
+  const payoffLabel = projectedPayoffDetail(projection, loan);
   const compareLabel = baseline?.payoff ? 'With regular repayments only, ' + dateLabel(baseline.payoff) : baseline ? 'With regular repayments only, loan still open after 60 years' : '';
   $('loan-summary').innerHTML = [
-    metric('Payoff', estimatedDate, payoffLabel),
-    metric(payoff || loan === 0 ? 'Total interest' : 'Interest over 60 years', moneyPair(projection.totalInterest)),
+    metric('Payoff with cash', projectedPayoffDate(projection, loan), payoffLabel, 'payoff-with-cash'),
+    metric('Payoff without cash', projectedPayoffDate(scheduled, loan),
+      projectedPayoffDetail(scheduled, loan), 'payoff-without-cash'),
+    metric(payoff || loan === 0 ? 'Gross interest' : 'Gross interest over 60 years', moneyPair(projection.totalInterest)),
     metric('Extra principal paid', moneyPair(projection.totalExtra),
       projection.firstOverpaymentYear ? 'First extra payment in May ' + projection.firstOverpaymentYear : ''),
   ].join('');
@@ -1098,18 +1214,27 @@ function financesFor(value) {
   const savingsCents = value.savingsPools.reduce((total, pool) => total + cents(pool.balance), 0);
   const initialSavings = (savingsCents - contributionCents) / 100;
   const annualSalary = value.incomes.reduce((total, income) => total + income.annualAmount, 0);
-  const livingExpenses = monthlyLivingExpenseAmounts(value);
-  const monthlyReserves = (cents(livingExpenses.holidaySavings) + cents(livingExpenses.maintenanceReserve) +
-    cents(livingExpenses.unexpected)) / 100;
+  const monthlyExpenses = monthlyLivingExpenseTotals(value.monthlyExpenses);
+  const reserves = monthlyLivingExpenseTotals(value.reserves);
+  const livingExpenseAmounts = new Map([
+    ...value.monthlyExpenses.map((expense, index) => [expense, monthlyExpenses.amounts[index]]),
+    ...value.reserves.map((expense, index) => [expense, reserves.amounts[index]]),
+  ]);
   const upfrontPurchaseCosts = purchaseCostsTotal(value.purchaseCosts);
   const fixedExpenses = fixedExpenseTotals(value);
-  return { ...value, ...livingExpenses, downPayment, initialSavings, upfrontPurchaseCosts, annualSalary, monthlyIncome: annualSalary / 12,
-    monthlyReserves, fixedExpenses, staticExpenses: fixedExpenses.staticExpenses };
+  return { ...value, downPayment, initialSavings, upfrontPurchaseCosts, annualSalary, monthlyIncome: annualSalary / 12,
+    monthlyVariableExpenses: monthlyExpenses.total, monthlyReserves: reserves.total, livingExpenseAmounts,
+    fixedExpenses, staticExpenses: fixedExpenses.staticExpenses };
+}
+
+function projectPayoffModes(finance, {stopAtBalanceLimit = false} = {}) {
+  const projection = projectLoan(finance, {stopAtBalanceLimit});
+  const scheduled = projection.cashPayoff ? projectLoan(finance, {cashSweep: false, stopAtBalanceLimit: true}) : projection;
+  return {projection, scheduled};
 }
 
 function resultsFor(finance, budget = calculateBudget(finance)) {
-  const projection = projectLoan(finance);
-  const scheduled = projection.cashPayoff ? projectLoan(finance, {cashSweep: false, stopAtBalanceLimit: true}) : projection;
+  const {projection, scheduled} = projectPayoffModes(finance);
   let baseline = null;
   if (finance.annualExtra && budget.loan) {
     try {
@@ -1120,6 +1245,77 @@ function resultsFor(finance, budget = calculateBudget(finance)) {
     }
   }
   return {budget, projection, scheduled, baseline};
+}
+
+function renderMortgageInterest(finance, projection, loan) {
+  const status = finance.interestSubsidyEnabled ? 'Subsidy on' : 'Subsidy off';
+  const term = !loan ? 'No mortgage balance' : projection.payoff ? 'Through ' + dateLabel(projection.payoff) : 'Over 60 years';
+  $('mortgage-interest-period').textContent = status + ' · ' + term + ' · Your rate ' + mortgageRates.format(finance.annualRate) + '%';
+  $('mortgage-interest-totals').innerHTML = [
+    ['Gross interest', projection.totalInterest, 'gross'],
+    ['TAKS subsidy', projection.totalInterestSubsidy, 'subsidy'],
+    ['Net interest', projection.totalNetInterest, 'net'],
+  ].map(([label, value, key]) =>
+    `<div data-interest-total="${key}" data-amount="${value}">${metric(label, moneyPair(value))}</div>`
+  ).join('');
+
+  const rates = comparisonRateFields.map(key => finance[key]);
+  const preset = mortgageBankPresets.get(finance.mortgageBank);
+  $('mortgage-rate-comparison-title').textContent = preset ? preset.name + ' · oil vs green' : 'Oil and green rate scenarios';
+  const scenarios = rates.map(annualRate => projectPayoffModes({...finance, annualRate}, {stopAtBalanceLimit: true}));
+  const firstYears = scenarios.map(({projection}) => projection.years[0]);
+  const horizon = firstYears[0].months === 12 ? String(firstYears[0].year) :
+    firstYears[0].year + ' · ' + termLabel(firstYears[0].months);
+  const table = [
+    ['gross', 'Gross interest', firstYears.map(year => year.interest)],
+    ['subsidy', 'TAKS subsidy', firstYears.map(year => year.interestSubsidy)],
+    ['net', 'Net interest', firstYears.map(year => year.netInterest)],
+  ].map(([key, label, amounts]) => `<tr data-interest-row="${key}"><th scope="row">${label}</th>${
+    amounts.map(amount => `<td data-amount="${amount}">${moneyPair(amount)}</td>`).join('')}</tr>`).join('');
+  const payoffs = [
+    ['with-cash', 'Payoff with cash', 'projection'],
+    ['without-cash', 'Payoff without cash', 'scheduled'],
+  ].map(([mode, label, resultKey]) =>
+    `<tr data-payoff-mode="${mode}"><th scope="row">${label}</th>${
+      scenarios.map(scenario => `<td>${projectedPayoffDate(scenario[resultKey], loan)}</td>`).join('')
+    }</tr>`
+  ).join('');
+  $('mortgage-rate-comparison').innerHTML =
+    `<caption class="visually-hidden">Oil and green mortgage rates in ${firstYears[0].year}</caption>
+      <thead><tr><th scope="col">${horizon}</th><th scope="col">Oil heating <small>${mortgageRates.format(rates[0])}%</small></th>
+      <th scope="col">Green heating <small>${mortgageRates.format(rates[1])}%</small></th></tr></thead>
+      <tbody>${table}${payoffs}</tbody>`;
+
+  const difference = roundMoney(firstYears[0].netInterest - firstYears[1].netInterest);
+  $('mortgage-rate-note').innerHTML = difference ? `${difference > 0 ? 'Green' : 'Oil'} costs
+    <strong>${preciseMoney(Math.abs(difference))}</strong> less in net interest in ${firstYears[0].year}.` :
+    'Both scenarios have the same net interest in ' + firstYears[0].year + '.';
+}
+
+function activeComparisonRate() {
+  return plan.greenMortgage ? 'greenMortgageRate' : 'oilMortgageRate';
+}
+
+function applyMortgageRate(key, value) {
+  plan[key] = value;
+  const input = inputFields.get(key);
+  input.value = value;
+  input.removeAttribute('aria-invalid');
+  issues.delete(key);
+}
+
+function renderMortgageBank() {
+  const preset = mortgageBankPresets.get(plan.mortgageBank);
+  const rate = mortgageRates.format(plan.annualRate) + '%';
+  const rateType = preset && plan.annualRate === plan[activeComparisonRate()]
+    ? (plan.greenMortgage ? 'Green' : 'Standard')
+    : 'Custom';
+  bankRate.textContent = rate + ' · ' + rateType;
+  rateSource.hidden = !preset;
+  if (preset) {
+    rateSource.href = preset.source;
+    rateSource.textContent = 'Bank rate sheet · ' + preset.effective;
+  }
 }
 
 function showErrors(message) {
@@ -1146,12 +1342,13 @@ function syncSavingsSliders() {
     const share = pool.balance > 0 ? pool.contribution / pool.balance * 100 : 0;
     slider.value = String(share);
     slider.disabled = pool.balance === 0;
-    percent.textContent = percentages.format(share) + '%';
+    percent.textContent = percentages.format(Math.round(share * 10) / 10) + '%';
     slider.setAttribute('aria-valuetext', percent.textContent + ' of existing savings');
   }
 }
 
 function render(checkedResults) {
+  renderMortgageBank();
   const rateError = issues.has('exchangeRate') ? 'Enter an exchange rate greater than zero.' : '';
   for (const notice of exchangeErrors) {
     if (notice.textContent !== rateError) notice.textContent = rateError;
@@ -1162,19 +1359,21 @@ function render(checkedResults) {
   try {
     const finance = financesFor(plan);
     $('plan-purchase-summary').innerHTML = summaryMoney(finance.purchasePrice);
-    $('plan-down-payment-summary').innerHTML = moneyPair(finance.downPayment, preciseMoney);
     $('plan-savings-summary').innerHTML = summaryMoney(finance.initialSavings);
     $('plan-income-summary').innerHTML = summaryMoney(finance.monthlyIncome);
     $('plan-may-summary').innerHTML = summaryMoney(finance.annualBonus);
     $('plan-reserves-summary').innerHTML = moneyPair(finance.monthlyReserves, preciseMoney);
+    $('variable-total').innerHTML = moneyPair(finance.monthlyVariableExpenses, preciseMoney);
     $('down-payment-total').innerHTML = moneyPair(finance.downPayment, preciseMoney);
     $('purchase-costs-total').innerHTML = moneyPair(finance.upfrontPurchaseCosts, preciseMoney);
     $('initial-savings-total').innerHTML = moneyPair(finance.initialSavings);
     incomeTotal.innerHTML = moneyPair(finance.monthlyIncome);
     renderFixedExpenses(finance.fixedExpenses);
-    for (const [key, {monthly}] of livingExpenseControls) {
-      monthly.hidden = plan.expensePeriods[key] === 'monthly';
-      if (!monthly.hidden) monthly.innerHTML = 'Per month ' + (issues.has(key) ? '—' : moneyPair(finance[key], preciseMoney));
+    for (const [key, {expense, monthly}] of livingExpenseControls) {
+      monthly.hidden = expense.period === 'monthly';
+      if (!monthly.hidden) {
+        monthly.innerHTML = 'Per month ' + (issues.has(key) ? '—' : moneyPair(finance.livingExpenseAmounts.get(expense), preciseMoney));
+      }
     }
     syncSavingsSliders();
     if (issues.size) {
@@ -1185,7 +1384,6 @@ function render(checkedResults) {
       return;
     }
     const budget = checkedResults?.budget ?? calculateBudget(finance);
-    $('variable-total').innerHTML = moneyPair(budget.variableExpenses);
     $('purchase-cash-after-costs').innerHTML = moneyPair(budget.openingCash, preciseMoney);
     $('plan-living-summary').innerHTML = summaryMoney(budget.livingExpenses);
     const results = checkedResults || resultsFor(finance, budget);
@@ -1193,12 +1391,13 @@ function render(checkedResults) {
     showErrors('');
     $('summary-stats').innerHTML = [
       metric('Bank loan', moneyPair(budget.loan), equityPercent.format(budget.equityRate) + '% initial equity'),
-      metric('Monthly cash left', moneyPair(budget.monthlySurplus), 'Before May holiday pay', budget.monthlySurplus < 0 ? 'is-negative' : ''),
-      metric('Annual cash retained', moneyPair(budget.annualRetained), 'Typical year with the planned extra repayment', budget.annualRetained < 0 ? 'is-negative' : ''),
+      metric('Monthly cash left', moneyPair(budget.monthlySurplus), finance.interestSubsidyEnabled ? 'Before May holiday pay and subsidy' : 'Before May holiday pay', budget.monthlySurplus < 0 ? 'is-negative' : ''),
+      metric('Annual cash retained', moneyPair(budget.annualRetained), finance.interestSubsidyEnabled ? 'Typical year before subsidy' : 'Typical year with the planned extra repayment', budget.annualRetained < 0 ? 'is-negative' : ''),
       metric('Quarterly interest', percentages.format(budget.quarterlyRate) + '%', 'On the opening loan balance'),
     ].join('');
     renderBudget(finance, budget);
     renderAnnual(finance, budget, projection);
+    renderMortgageInterest(finance, projection, budget.loan);
     renderProjection(results, budget.loan, budget.openingCash);
     const stored = !examplePlan && save(finance);
     $('plan-notice').textContent = examplePlan ? 'Example plan' : stored ? 'Plan saved in this browser' : 'Plan open for this session';
@@ -1233,7 +1432,13 @@ function onInput(key, input, unit) {
     input.removeAttribute('aria-invalid');
     if (income) income.annualAmount = value;
     else if (savings) savings.pool[savings.property] = value;
-    else plan[key] = value;
+    else if (livingExpenseControls.has(key)) livingExpenseControls.get(key).expense.amount = value;
+    else {
+      if (plan.mortgageBank && key === activeComparisonRate() && plan.annualRate === plan[key]) {
+        applyMortgageRate('annualRate', value);
+      }
+      plan[key] = value;
+    }
     if (savings?.property === 'balance' && savings.pool.contribution > value) {
       setMoneyAmount(savings.contributionKey, value);
     }
@@ -1301,6 +1506,7 @@ function setPlan(next, nextCurrency = currency, taxSnapshot = null) {
   issues.clear();
   syncIncomeInputs();
   syncSavingsInputs();
+  syncLivingExpenseInputs();
   syncInputs();
   syncFixedExpenseInputs();
   purchaseCostsEditor.sync();
@@ -1317,7 +1523,7 @@ function downloadPlan() {
     return;
   }
   const snapshot = {
-    schemaVersion: 10,
+    schemaVersion: planSchemaVersion,
     currency,
     plan,
     incomeCalculator: incomeDrafts,
@@ -1339,7 +1545,8 @@ async function loadPlanFile(file) {
   showEventNotice(fileNotice);
   try {
     const snapshot = JSON.parse(await file.text());
-    if (![1, 2, 3, 4, 5, 6, 7, 8, 9, 10].includes(snapshot?.schemaVersion) || !['DKK', 'EUR'].includes(snapshot.currency) ||
+    if (!Number.isInteger(snapshot?.schemaVersion) || snapshot.schemaVersion < 1 || snapshot.schemaVersion > planSchemaVersion ||
+        !['DKK', 'EUR'].includes(snapshot.currency) ||
         !snapshot.plan || typeof snapshot.plan !== 'object') {
       throw new Error('Choose a JSON plan saved by this calculator.');
     }
@@ -1415,6 +1622,28 @@ function refreshCurrencyView() {
 }
 
 $('plan').addEventListener('submit', event => event.preventDefault());
+mortgageBank.append(...[...mortgageBankPresets].map(([key, preset]) => new Option(preset.name, key)));
+mortgageBank.addEventListener('change', () => {
+  plan.mortgageBank = mortgageBank.value;
+  const preset = mortgageBankPresets.get(plan.mortgageBank);
+  if (preset) {
+    comparisonRateFields.forEach((key, index) => applyMortgageRate(key, preset.rates[index]));
+    applyMortgageRate('annualRate', plan[activeComparisonRate()]);
+  }
+  examplePlan = false;
+  render();
+});
+greenMortgage.addEventListener('change', () => {
+  plan.greenMortgage = greenMortgage.checked;
+  applyMortgageRate('annualRate', plan[activeComparisonRate()]);
+  examplePlan = false;
+  render();
+});
+subsidyToggle.addEventListener('change', () => {
+  plan.interestSubsidyEnabled = subsidyToggle.checked;
+  examplePlan = false;
+  render();
+});
 $('plan').addEventListener('invalid', ({target}) => {
   for (let section = target.closest('details'); section; section = section.parentElement.closest('details')) {
     section.open = true;
@@ -1425,18 +1654,16 @@ for (const [key, input] of inputFields) {
   if (numericFields.has(key)) input.addEventListener('blur', () => finishPlanNumber(key, input));
 }
 for (const [key, pair] of moneyInputs) bindMoneyInputs(key, pair);
-for (const [key, control] of livingExpenseControls) {
-  const {period, name} = control;
-  period.addEventListener('change', () => {
-    plan.expensePeriods[key] = period.value;
+for (const group of livingExpenseGroups) {
+  group.add.addEventListener('click', () => {
+    const expense = {label: '', amount: 0, period: 'monthly'};
+    plan[group.key].push(expense);
+    const name = mountLivingExpense(group, expense);
+    updateLivingExpenseTotalInputs(group);
+    syncCurrency();
     examplePlan = false;
     render();
-  });
-  name.addEventListener('input', () => {
-    plan.expenseNames[key] = name.value;
-    updateLivingExpenseLabel(control);
-    examplePlan = false;
-    render();
+    name.focus();
   });
 }
 $('add-plan-income').addEventListener('click', () => addPlanIncome());
@@ -1609,6 +1836,7 @@ const purchaseCostsEditor = createPurchaseCostsEditor({
 });
 syncIncomeInputs();
 syncSavingsInputs();
+syncLivingExpenseInputs();
 syncInputs();
 syncFixedExpenseInputs();
 purchaseCostsEditor.sync();

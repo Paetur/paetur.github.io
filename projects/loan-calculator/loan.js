@@ -27,6 +27,8 @@ const MAX_AMOUNT = 100_000_000;
 const MAX_RATE = 30;
 const MAX_MONTHS = 60 * 12;
 const MAX_BALANCE_CENTS = 10_000_000_000_000;
+const SUBSIDY_INTEREST_LIMIT_CENTS = 100_000 * 100;
+const INTEREST_SUBSIDY_PERCENT = 35n;
 
 const dkk = cents => cents / 100;
 
@@ -84,8 +86,12 @@ function readAmounts(plan) {
     throw new RangeError('The down payment cannot exceed the purchase price.');
   }
 
-  const variableExpenses = VARIABLE_EXPENSES.reduce((total, field) => total + amounts[field], 0);
-  const reserves = RESERVES.reduce((total, field) => total + amounts[field], 0);
+  const variableExpenses = plan.monthlyVariableExpenses == null
+    ? VARIABLE_EXPENSES.reduce((total, field) => total + amounts[field], 0)
+    : readCents(plan.monthlyVariableExpenses, 'Monthly expenses', MAX_AMOUNT * VARIABLE_EXPENSES.length);
+  const reserves = plan.monthlyReserves == null
+    ? RESERVES.reduce((total, field) => total + amounts[field], 0)
+    : readCents(plan.monthlyReserves, 'Monthly reserves', MAX_AMOUNT * RESERVES.length);
   return {
     ...amounts,
     annualRate,
@@ -140,6 +146,7 @@ function summarizeYear({ year, months, ...amounts }) {
 
 export function projectLoan(plan, {cashSweep = true, stopAtBalanceLimit = false} = {}) {
   const amounts = readAmounts(plan);
+  const interestSubsidyEnabled = plan.interestSubsidyEnabled === true;
   const start = readStartMonth(plan.startMonth);
   const startIndex = start.year * 12 + start.month - 1;
   const [rateNumerator, rateDenominator] = decimalFraction(amounts.annualRate);
@@ -153,6 +160,7 @@ export function projectLoan(plan, {cashSweep = true, stopAtBalanceLimit = false}
   let quarterInterestAccrued = 0;
   let activeMonthsInQuarter = 0;
   let totalInterest = 0;
+  let totalInterestSubsidy = 0;
   let totalRegular = 0;
   let totalExtra = 0;
   let firstOverpaymentYear = null;
@@ -178,6 +186,8 @@ export function projectLoan(plan, {cashSweep = true, stopAtBalanceLimit = false}
         extra: 0,
         cashPayoff: 0,
         interest: 0,
+        interestSubsidy: 0,
+        netInterest: 0,
         cashChange: 0,
         closingCash: cash,
       };
@@ -223,7 +233,14 @@ export function projectLoan(plan, {cashSweep = true, stopAtBalanceLimit = false}
     const salary = Math.round(month * amounts.annualSalary / 12)
       - Math.round((month - 1) * amounts.annualSalary / 12);
     const income = salary + bonus;
-    let cashChange = income - amounts.livingExpenses - regular - extra;
+    let interestSubsidy = 0;
+    if (interestSubsidyEnabled) {
+      const eligibleInterest = Math.min(yearTotals.interest + interest, SUBSIDY_INTEREST_LIMIT_CENTS);
+      // Round the cumulative subsidy so the monthly amounts sum to the annual estimate.
+      const accruedSubsidy = roundedRatio(BigInt(eligibleInterest) * INTEREST_SUBSIDY_PERCENT, 100n);
+      interestSubsidy = accruedSubsidy - yearTotals.interestSubsidy;
+    }
+    let cashChange = income + interestSubsidy - amounts.livingExpenses - regular - extra;
     cash += cashChange;
 
     // Compare the December closing balances after the scheduled interest,
@@ -248,6 +265,7 @@ export function projectLoan(plan, {cashSweep = true, stopAtBalanceLimit = false}
     }
 
     totalInterest += interest;
+    totalInterestSubsidy += interestSubsidy;
     totalRegular += regular;
     totalExtra += extra;
 
@@ -262,6 +280,8 @@ export function projectLoan(plan, {cashSweep = true, stopAtBalanceLimit = false}
     yearTotals.extra += extra;
     yearTotals.cashPayoff += sweep;
     yearTotals.interest += interest;
+    yearTotals.interestSubsidy += interestSubsidy;
+    yearTotals.netInterest += interest - interestSubsidy;
     yearTotals.cashChange += cashChange;
     yearTotals.closingCash = cash;
   }
@@ -271,6 +291,8 @@ export function projectLoan(plan, {cashSweep = true, stopAtBalanceLimit = false}
     cashPayoff,
     limited,
     totalInterest: dkk(totalInterest),
+    totalInterestSubsidy: dkk(totalInterestSubsidy),
+    totalNetInterest: dkk(totalInterest - totalInterestSubsidy),
     totalRegular: dkk(totalRegular),
     totalExtra: dkk(totalExtra),
     balance: dkk(balance),

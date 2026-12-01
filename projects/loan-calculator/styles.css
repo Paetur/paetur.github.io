@@ -390,15 +390,67 @@ legend {
 .field-wide { grid-column: 1 / -1; }
 
 .plan-disclosure-content > .field-hint { margin: 0; }
-.contribution-grid { align-items: start; }
-.contribution { min-width: 0; }
+.savings-section > .plan-disclosure-content { gap: .75rem; }
 
-.existing-savings-rows { display: grid; gap: .55rem; }
+.savings-pool-cards, .savings-totals {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: .7rem;
+}
 
-.existing-savings-row {
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) 2.75rem;
+.savings-pool-card {
+  display: grid;
+  min-width: 0;
+  gap: .5rem;
+  padding: .55rem .72rem .75rem;
+  border: 1px solid var(--line);
+  border-radius: .45rem;
+  background: var(--paper);
+}
+
+.savings-pool-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: .45rem;
+}
+
+.savings-pool-heading h3 { margin: 0; font-size: 1rem; }
+
+.savings-pool-card > .savings-pool-amount {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.45fr);
   align-items: start;
   column-gap: .55rem;
+}
+
+.savings-pool-amount .converted-amount { text-align: end; }
+
+.savings-totals .input-total {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  row-gap: .2rem;
+  padding: .58rem .72rem;
+}
+
+.savings-totals .input-total output {
+  font-size: 1.07rem;
+  text-align: start;
+}
+
+.savings-totals .money-pair { justify-content: start; }
+
+@media (min-width: 34rem) {
+  .savings-totals { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (min-width: 60rem) {
+  .savings-pool-card > .savings-pool-amount {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2.3fr);
+  }
+}
+
+@media (min-width: 70rem) {
+  .savings-pool-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 #add-savings { justify-self: start; min-height: 2.75rem; }
@@ -421,7 +473,7 @@ legend {
 .may-payment-actions .text-button:hover { background: var(--hover); }
 .may-payment-actions .text-button:disabled { opacity: .6; cursor: default; }
 
-.contribution-slider { margin-top: .35rem; }
+.contribution-slider { margin-top: .05rem; }
 
 .contribution-slider-label {
   display: flex;
@@ -526,16 +578,17 @@ legend {
 .expense-inline-fields .converted-amount { text-align: end; }
 
 .input-grid.expense-inline-fields { grid-template-columns: minmax(0, 1fr); }
+.living-expense-group { display: grid; gap: .55rem; }
+.living-expense-group > .text-button { justify-self: start; min-height: 2.7rem; }
 
 .expense-inline-fields > .money-field {
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr) minmax(7.35rem, 1fr);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr) minmax(7.35rem, 1fr) 2.75rem;
   column-gap: .45rem;
   align-items: start;
 }
 
-.expense-inline-fields > .money-field > span:first-child,
 .purchase-input-fields > .field > span:first-child,
-.existing-savings-row > span:first-child,
+.savings-pool-amount > span:first-child,
 .purchase-cost-row > .field > span:first-child {
   display: flex;
   align-items: center;
@@ -547,6 +600,7 @@ legend {
 .living-expense-period .select-wrap::after { right: .55rem; }
 .living-expense-monthly { grid-column: 2 / -1; text-align: end; }
 .living-expense-name { grid-area: 1 / 1; }
+.expense-inline-fields .living-expense-name:not(:focus) { text-overflow: ellipsis; }
 
 .purchase-input-fields > .field {
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
@@ -564,15 +618,13 @@ legend {
 
 @media (max-width: 28rem) {
   .expense-inline-fields > .money-field {
-    grid-template-columns: minmax(6.4rem, .9fr) minmax(0, 1.05fr) minmax(6.4rem, 1fr);
+    grid-template-columns: minmax(0, 1fr) minmax(3.4rem, 1fr) minmax(5.85rem, 1fr) 2.75rem;
     column-gap: .35rem;
   }
 
-  .expense-inline-fields > .money-field > span:first-child { font-size: .8rem; }
   .expense-inline-fields .input-with-unit input { padding-inline: .35rem; }
   .expense-inline-fields .converted-amount { white-space: nowrap; }
   .expense-inline-fields .field > .living-expense-name { padding-inline: .35rem; font-size: .8rem; }
-  .expense-inline-fields .living-expense-name:not(:focus) { text-overflow: ellipsis; }
 
   .expense-inline-fields .input-unit {
     inline-size: 1px;
@@ -587,21 +639,16 @@ legend {
 }
 
 @media (max-width: 23rem) {
-  .plan-disclosure-content:has(> .expense-details > .expense-inline-fields) { padding-inline: .25rem; }
-  .plan-disclosure-content:has(> .expense-inline-fields),
+  .plan-disclosure-content:has(> .expense-details > .living-expense-group) { padding-inline: .25rem; }
   .plan-disclosure-content:has(> .income-fields),
-  .expense-fields.expense-inline-fields { padding-inline: .25rem; }
+  .living-expense-group { padding-inline: .25rem; }
 
   .expense-inline-fields > .money-field {
-    grid-template-columns: minmax(0, 1fr) minmax(0, .73fr) minmax(6.1rem, 1fr);
+    grid-template-columns: minmax(0, 1fr) minmax(3.4rem, .9fr) minmax(5.6rem, 1fr) 2.75rem;
     column-gap: .25rem;
   }
 
-  .expense-inline-fields > .money-field > span:first-child {
-    font-size: .78rem;
-    hyphens: auto;
-  }
-
+  .expense-inline-fields .input-with-unit input { font-size: .9rem; }
   .living-expense-period .select-wrap select { font-size: .85rem; }
 
   .income-fields .income-row {
@@ -612,9 +659,8 @@ legend {
   .income-row .input-with-unit input { padding-inline: .25rem; font-size: .9rem; }
   .income-row .income-period select { padding-inline: .25rem .95rem; font-size: .875rem; }
 
-  .existing-savings-row { grid-template-columns: minmax(0, .9fr) minmax(0, 1.3fr) 2.75rem; }
-  .existing-savings-row .input-with-unit input { padding-inline: .4rem 1.85rem; font-size: .875rem; }
-  .existing-savings-row .input-unit { inset-inline-end: .35rem; font-size: .68rem; }
+  .savings-pool-amount .input-with-unit input { padding-inline: .4rem 1.85rem; font-size: .875rem; }
+  .savings-pool-amount .input-unit { inset-inline-end: .35rem; font-size: .68rem; }
 }
 
 .field {
@@ -947,7 +993,8 @@ legend {
 .fixed-expense-actions .fixed-expense-subtotal { flex: 1 1 0; }
 
 .fixed-expense-actions .text-button { flex: none; min-height: 2.7rem; }
-[data-add-vehicle-payment] { justify-self: start; min-height: 2.7rem; }
+.vehicle-actions { flex-wrap: wrap; }
+.vehicle-actions [data-remove-vehicle] { margin-inline-start: auto; color: var(--danger); }
 
 .fixed-expense-remove {
   display: grid;
@@ -964,7 +1011,8 @@ legend {
 
 .fixed-expense-remove:hover { background: var(--danger-fill); }
 .fixed-expense-remove svg { width: 1.15rem; height: 1.15rem; }
-.fixed-expense-remove:is([data-remove-plan-income], [data-remove-savings]) { align-self: start; }
+.fixed-expense-remove:is([data-remove-plan-income], [data-remove-living-expense]) { align-self: start; }
+.savings-pool-heading > .fixed-expense-remove { align-self: center; }
 
 .field-hint {
   color: var(--muted);
@@ -1166,6 +1214,131 @@ legend {
 
 .panel h2 { margin-bottom: .85rem; }
 
+.mortgage-bank-controls {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: center;
+  gap: .3rem .7rem;
+}
+
+.mortgage-bank-field {
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: .3rem .55rem;
+}
+
+.mortgage-toggle-field {
+  display: flex;
+  align-items: center;
+  gap: .55rem;
+  min-height: 2.75rem;
+  cursor: pointer;
+  font-size: .875rem;
+  font-weight: 650;
+}
+
+.mortgage-toggle-field input {
+  flex: 0 0 1rem;
+  width: 1rem;
+  height: 1rem;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.mortgage-toggle-field:has(input:disabled) { color: var(--muted); cursor: default; }
+
+.mortgage-bank-summary output { margin-inline-start: auto; overflow-wrap: anywhere; }
+
+.mortgage-subsidy-option {
+  padding-top: .2rem;
+  border-top: 1px solid var(--line);
+}
+
+.mortgage-subsidy-option .field-hint { margin: 0; }
+
+@media (max-width: 36rem) {
+  .mortgage-bank-controls { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 23rem) {
+  .mortgage-bank-field { grid-template-columns: minmax(0, 1fr); }
+}
+
+#mortgage-interest-settings a { color: var(--accent); }
+
+.mortgage-rate-fields > .field {
+  grid-template-columns: minmax(0, 1fr) minmax(5.1rem, .6fr);
+  align-items: center;
+  column-gap: .55rem;
+  overflow-wrap: anywhere;
+}
+
+.mortgage-rate-fields .input-with-unit input { padding-inline: .5rem 1.5rem; }
+
+.mortgage-interest {
+  display: grid;
+  gap: .65rem;
+}
+
+.mortgage-interest > :is(h2, h3, p) { margin: 0; }
+.mortgage-interest > h3 { margin-top: .25rem; font-size: 1rem; }
+.mortgage-interest > p:empty { display: none; }
+
+.mortgage-interest-totals {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+}
+
+.mortgage-interest-totals .metric {
+  height: 100%;
+  border-top: 1px solid var(--line);
+  border-radius: .45rem;
+  background: var(--subtle);
+  box-shadow: none;
+}
+
+.mortgage-interest-totals [data-interest-total="net"] .metric { border-top: 3px solid var(--accent); }
+
+.mortgage-comparison-frame {
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: .45rem;
+  overflow: hidden;
+}
+
+#mortgage-rate-comparison {
+  table-layout: fixed;
+  line-height: 1.35;
+}
+
+#mortgage-rate-comparison :is(th, td) {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  vertical-align: middle;
+}
+
+#mortgage-rate-comparison tr > :first-child { position: static; width: 40%; }
+#mortgage-rate-comparison tbody th { font-weight: 570; }
+#mortgage-rate-comparison thead small { display: block; color: var(--muted); font-size: .83em; }
+#mortgage-rate-comparison tbody tr[data-interest-row="net"] > * { background: var(--accent-tone); }
+
+@media (max-width: 29rem) {
+  .mortgage-interest .mortgage-interest-totals { grid-template-columns: minmax(0, 1fr); }
+
+  .mortgage-interest-totals .metric {
+    grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr);
+    align-items: center;
+    padding: .55rem .65rem;
+  }
+
+  .mortgage-interest-totals .metric-value { font-size: 1rem; text-align: end; }
+
+  #mortgage-rate-comparison { font-size: .77rem; }
+  #mortgage-rate-comparison :is(th, td) { padding: .43rem .27rem; }
+  #mortgage-rate-comparison tr > :first-child { width: 31%; }
+  #mortgage-rate-comparison .money-primary { font-size: .75rem; }
+  #mortgage-rate-comparison .money-secondary { font-size: .73rem; }
+}
+
 .budget-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1225,9 +1398,9 @@ legend {
     column-gap: .75rem;
   }
 
-  .existing-savings-row { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) 2.75rem; }
-
-  .expense-inline-fields > .money-field { grid-template-columns: minmax(0, 1fr) minmax(0, 1.45fr) minmax(7.15rem, .55fr); }
+  .expense-inline-fields > .money-field {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.45fr) minmax(7.15rem, .55fr) 2.75rem;
+  }
 
   .mobile-inline-fields > .money-field > span:first-child,
   .mobile-inline-field.money-field > span:first-child {
@@ -1311,6 +1484,37 @@ legend {
   inline-size: .52rem;
   block-size: .52rem;
   border-radius: .13rem;
+}
+
+.summary-stats.payoff-totals { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+.payoff-totals > .metric {
+  border-top: 1px solid var(--line);
+  border-radius: .45rem;
+  background: var(--subtle);
+  box-shadow: none;
+}
+
+.payoff-totals > .payoff-without-cash { box-shadow: inset 0 2px var(--accent); }
+.payoff-totals > .payoff-with-cash { box-shadow: inset 0 2px var(--chart-payoff); }
+.payoff-comparison-help { margin: .55rem 0 0; }
+
+@media (min-width: 55rem) {
+  .summary-stats.payoff-totals { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+
+@media (max-width: 29rem) {
+  .summary-stats.payoff-totals { grid-template-columns: minmax(0, 1fr); }
+
+  .payoff-totals > .metric {
+    grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr);
+    align-items: center;
+    gap: .18rem .5rem;
+    padding: .55rem .65rem;
+  }
+
+  .payoff-totals .metric-value { font-size: 1rem; text-align: end; }
+  .payoff-totals .metric-detail { grid-column: 1 / -1; }
 }
 
 .payoff-figure { margin: .8rem 0 0; }

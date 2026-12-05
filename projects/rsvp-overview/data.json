@@ -1,16 +1,16 @@
 {
   "project": "RSVP Manager",
-  "updatedAt": "2026-11-27",
-  "assessmentDate": "2026-11-27",
-  "release": "0.10.0",
+  "updatedAt": "2026-12-05",
+  "assessmentDate": "2026-12-04",
+  "release": "0.11.0",
   "sourceURL": "https://github.com/Paetur/RSVP-Manager",
-  "releaseURL": "https://github.com/Paetur/RSVP-Manager/releases/tag/v0.10.0",
-  "maturity": 95.24,
+  "releaseURL": "https://github.com/Paetur/RSVP-Manager/releases/tag/v0.11.0",
+  "maturity": 95.72,
   "readiness": 89.76,
   "modules": [
     {
       "name": "Guest invitation & RSVP",
-      "progress": 98
+      "progress": 99
     },
     {
       "name": "Invitation customization",
@@ -26,11 +26,11 @@
     },
     {
       "name": "Food, groups & recipes",
-      "progress": 96
+      "progress": 97
     },
     {
       "name": "Invites & delivery tracking",
-      "progress": 98
+      "progress": 99
     },
     {
       "name": "Other tasks/items",
@@ -42,7 +42,7 @@
     },
     {
       "name": "Administrator access & authentication",
-      "progress": 90
+      "progress": 91
     },
     {
       "name": "Database, API & data safeguards",
@@ -54,7 +54,7 @@
     },
     {
       "name": "Hosting & operations",
-      "progress": 93
+      "progress": 94
     },
     {
       "name": "Testing & CI",
@@ -69,14 +69,30 @@
     "Extend device, sign-in and sharing checks, including maps and recipe printing",
     "Complete live-message and device checks for experimental Shortcuts",
     "Improve keyboard navigation across administrator pages and language tabs",
-    "Fit Settings tabs on narrow screens",
+    "Test optional hosted backend switching and rollback with a configured GitHub App",
     "Refine delivery and response views and secondary filters on phones",
     "Audit dynamic translation keys and remaining callers",
     "Define how backup and restore retain deleted drafts and delivery history",
     "Document and rehearse deployment recovery"
   ],
-  "developmentStatus": "RSVP Manager 0.10.0 lets authorized organizers correct submitted replies, add guests and edit guest details. It also adds scrollable Overview columns and separate Phone and Wide settings for event messages. The hosted 0.10.0 rollout passed data preservation and backup checks. The project tracks 72 completed milestones, eight active development priorities and 11 approved guides. Apple Shortcuts is experimental and off by default.",
+  "developmentStatus": "RSVP Manager 0.11.0 gives each household separate RSVP and Invitation popups. Authorized organizers can submit a first reply on behalf of the household and review its RSVP history. The hosted rollout passed data preservation and backup checks. The project tracks 76 completed milestones, eight active development priorities and 11 approved guides. Apple Shortcuts is experimental and off by default.",
   "completedMilestones": [
+    {
+      "title": "Expanded household actions in Invites, with separate RSVP and Invitation popups and permission-scoped RSVP history.",
+      "scope": "Released"
+    },
+    {
+      "title": "First RSVP submission by an organizer, with food options hidden when everyone declines and existing commitments preserved.",
+      "scope": "Released"
+    },
+    {
+      "title": "Trusted setup for an optional first administrator and support for GitHub Pages backend switching and rollback.",
+      "scope": "Released"
+    },
+    {
+      "title": "A Database Connection view with saved profiles, connection tests and configuration export.",
+      "scope": "Released"
+    },
     {
       "title": "Organizer corrections for submitted RSVPs, including attendance, food interest, guest additions and guest details.",
       "scope": "Released"
@@ -211,6 +227,10 @@
     },
     {
       "title": "Hosted 0.10.0 deployment verified with existing data, permissions, configuration and backup compatibility preserved.",
+      "scope": "Deployed"
+    },
+    {
+      "title": "Hosted 0.11.0 deployment verified with 151 served files and preserved data, permissions and backup compatibility.",
       "scope": "Deployed"
     }
   ]
